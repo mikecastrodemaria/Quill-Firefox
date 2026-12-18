@@ -264,5 +264,6 @@ body { position: relative; }
 }
 .history-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .history-row .icon-btn { font-size: 16px; }
-.history-empty { margin: 16px 0; text-align: center; }
+.history-empty { margin: 16px 0 8px; text-align: center; }
+.history-enable { align-self: center; }
 .drawer-foot { margin: 0; text-align: center; }

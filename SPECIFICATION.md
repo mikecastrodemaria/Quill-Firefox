@@ -96,7 +96,7 @@ Priorities: **P0** = v0.1 (MVP), **P1** = v0.2–v0.5, **P2** = v1.0+.
 | F-16 | "Stop" button to cancel a running generation | P1 |
 | F-17 | Streaming answers | P1 |
 | F-18 | "Regenerate" on the last answer | P1 |
-| F-19 | Conversation history (list, resume, delete, Markdown export). Done: local only, searchable, optional | P2 |
+| F-19 | Conversation history (list, resume, delete, Markdown export). Done: local only, searchable, opt-in | P2 |
 
 ### 4.3 Providers / endpoints
 

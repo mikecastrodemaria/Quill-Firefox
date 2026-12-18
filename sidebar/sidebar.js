@@ -451,8 +451,20 @@ const renderHistory = async () => {
     if (!entries.length) {
         const empty = document.createElement("p");
         empty.className = "muted small history-empty";
-        empty.textContent = t(lang, await isHistoryOn() ? "historyEmpty" : "historyOff");
+        const on = await isHistoryOn();
+        empty.textContent = t(lang, on ? "historyEmpty" : "historyOff");
         els.historyList.appendChild(empty);
+        if (!on) {
+            const enable = document.createElement("button");
+            enable.className = "btn history-enable";
+            enable.textContent = t(lang, "historyEnable");
+            enable.addEventListener("click", async () => {
+                await browser.storage.local.set({ keepHistory: true });
+                await saveConv();
+                renderHistory();
+            });
+            els.historyList.appendChild(enable);
+        }
         return;
     }
     for (const entry of entries) {

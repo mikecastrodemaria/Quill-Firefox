@@ -87,7 +87,7 @@ Useful if the reviewer asks.
 
 | Permission | Why |
 |---|---|
-| `storage` | Settings, API keys, custom prompts and conversation history (`storage.local`), current conversation (`storage.session`). History can be turned off or deleted in the settings. |
+| `storage` | Settings, API keys, custom prompts and conversation history (`storage.local`), current conversation (`storage.session`). History is opt-in and can be deleted in the settings. |
 | `tabs` | Show the title, URL and favicon of the active tab in the sidebar and follow tab changes |
 | `activeTab` | Read the current page after a user action (button, context menu) |
 | `scripting` | Inject the text-extraction function into the page when the user asks for it |
