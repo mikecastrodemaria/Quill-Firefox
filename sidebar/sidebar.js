@@ -7,7 +7,8 @@ import { getLanguage, t, applyI18n, formatError, PAGE_RULES } from '../core/i18n
 import { getActiveTab, isRestricted, readPage, requestPageAccess, formatPage } from '../core/page.js';
 import { renderMarkdown } from '../core/markdown.js';
 import { newId, loadPrompts, usablePrompts, needsSelection, fillTemplate, isHistoryOn, titleOf,
-    loadThread, saveThread, deleteThread, searchThreads, toMarkdown } from '../core/store.js';
+    loadThread, saveThread, deleteThread, searchThreads, toMarkdown, withoutImages } from '../core/store.js';
+import { captureTab, toAttachment, imageUrl } from '../core/capture.js';
 
 const DEFAULT_PAGE_CHARS = 20000;
 const $ = (id) => document.getElementById(id);
@@ -28,7 +29,14 @@ const els = {
     slashMenu: $("slash-menu"),
     history: $("history"),
     historyList: $("history-list"),
-    historySearch: $("history-search")
+    historySearch: $("history-search"),
+    capture: $("capture"),
+    attachment: $("attachment"),
+    attachmentImg: $("attachment-img"),
+    cropper: $("cropper"),
+    cropStage: $("crop-stage"),
+    cropImg: $("crop-img"),
+    cropBox: $("crop-box")
 };
 
 let lang = "en";
@@ -45,6 +53,8 @@ let conv = freshConv();
 let prompts = [];          // usable custom prompts
 let slashItems = [];       // commands currently listed in the / menu
 let slashIndex = 0;
+let pendingImage = null;   // screenshot waiting to go with the next message
+let shot = null;           // capture being cropped: { url, crop }
 
 // ---------- Rendering ----------
 
@@ -86,6 +96,19 @@ const addBubble = (m) => {
         setMarkdown(div, m.content);
     } else {
         div.textContent = m.display ?? m.content;
+        for (const image of m.images || []) {
+            const img = document.createElement("img");
+            img.className = "shot";
+            img.alt = t(lang, "captureTitle");
+            img.src = imageUrl(image);
+            div.appendChild(img);
+        }
+        if (m.imageDropped) {
+            const note = document.createElement("span");
+            note.className = "tag";
+            note.textContent = t(lang, "imageDropped");
+            div.appendChild(note);
+        }
         if (m.tag) {
             const tag = document.createElement("span");
             tag.className = "tag";
@@ -108,7 +131,13 @@ const clearTransient = () => els.messages.querySelectorAll(".msg.error, .msg.inf
 
 // The session copy survives a panel reload; the history copy survives a browser restart.
 const saveConv = async () => {
-    await browser.storage.session.set({ conversation: conv });
+    try {
+        await browser.storage.session.set({ conversation: conv });
+    } catch (error) {
+        // Too many screenshots for the session quota: keep the text.
+        console.warn("Quill: session copy saved without images", error);
+        await browser.storage.session.set({ conversation: { ...conv, messages: withoutImages(conv.messages) } });
+    }
     if (conv.messages.length && await isHistoryOn()) {
         await saveThread(conv).catch(error => console.warn("Quill: history not saved", error));
     }
@@ -127,6 +156,7 @@ const refreshActions = () => {
 const setBusy = (value) => {
     busy = value;
     els.send.disabled = value;
+    els.capture.disabled = value;
     refreshActions();
 };
 
@@ -193,10 +223,12 @@ const systemPrompt = () => `${t(lang, "system")}\n\n${PAGE_RULES[lang] || PAGE_R
  * display/tag: what the user bubble shows
  * fromInput:   restore the text into the input box on failure
  * restore:     what to put back instead (a /command as it was typed)
+ * A pending screenshot always goes with the message.
  */
 const send = async (text, { attachPage = els.include.checked, display, tag = "", fromInput = false, restore } = {}) => {
     text = text.trim();
     if (!text || busy) return;
+    const image = pendingImage;
     clearTransient();
     retry = null;
     const typed = restore ?? (fromInput ? text : null);
@@ -225,6 +257,7 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
     }
 
     const userMsg = { role: "user", content, display: display ?? text, tag };
+    if (image) { userMsg.images = [image]; setPendingImage(null); }
     conv.messages.push(userMsg);
     const userBubble = addBubble(userMsg);
     if (typed !== null) { els.input.value = ""; autosize(); }
@@ -256,7 +289,10 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
         userBubble.remove();
         pending.remove();
         putBack();
-        addBubble({ role: "error", content: formatError(lang, error, config.label) });
+        if (image) setPendingImage(image);
+        let message = formatError(lang, error, config.label);
+        if (image && error.kind === "http") message += ` ${t(lang, "errVision")}`;
+        addBubble({ role: "error", content: message });
     } finally {
         setBusy(false);
         els.input.focus();
@@ -350,6 +386,8 @@ const submit = () => {
     const parsed = parseCommand(text);
     hideSlash();
     if (parsed) return runCommand(parsed.cmd, parsed.input, text.trim());
+    // A screenshot alone is a valid message.
+    if (!text.trim() && pendingImage) return send(t(lang, "pDescribeImage"), { restore: "" });
     return send(text, { fromInput: true });
 };
 
@@ -424,6 +462,104 @@ const refreshPrompts = async () => {
         els.customActions.appendChild(chip);
     }
     refreshActions();
+};
+
+// ---------- Screenshot ----------
+
+const setPendingImage = (image) => {
+    pendingImage = image;
+    els.attachment.hidden = !image;
+    if (image) els.attachmentImg.src = imageUrl(image);
+    else els.attachmentImg.removeAttribute("src");
+};
+
+const drawCrop = () => {
+    const c = shot?.crop;
+    els.cropBox.hidden = !c;
+    if (!c) return;
+    els.cropBox.style.left = `${c.x * 100}%`;
+    els.cropBox.style.top = `${c.y * 100}%`;
+    els.cropBox.style.width = `${c.w * 100}%`;
+    els.cropBox.style.height = `${c.h * 100}%`;
+};
+
+const closeCropper = () => {
+    shot = null;
+    els.cropper.hidden = true;
+    els.cropImg.removeAttribute("src");
+    els.input.focus();
+};
+
+const startCapture = async () => {
+    if (busy) return;
+    clearTransient();
+    let url;
+    try {
+        url = await captureTab(windowId);
+    } catch (error) {
+        console.warn("Quill: capture failed", error);
+        // Same permission as reading the page; browser pages can never be captured.
+        if (isRestricted(currentTab?.url)) return showNotice(t(lang, "captureRestricted"));
+        retry = startCapture;
+        return showNotice(t(lang, "captureNeedsAccess"), true);
+    }
+    shot = { url, crop: null };
+    els.cropImg.src = url;
+    drawCrop();
+    els.cropper.hidden = false;
+    $("crop-attach").focus();
+};
+
+const attachShot = async () => {
+    if (!shot) return;
+    try {
+        setPendingImage(await toAttachment(shot.url, shot.crop));
+    } catch (error) {
+        console.error("Quill:", error);
+    }
+    closeCropper();
+};
+
+// Drag on the capture to keep only one area. Positions are fractions of the image.
+const initCropper = () => {
+    let origin = null;
+    const point = (e) => {
+        const r = els.cropImg.getBoundingClientRect();
+        return {
+            x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
+            y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))
+        };
+    };
+    els.cropStage.addEventListener("pointerdown", (e) => {
+        if (!shot || e.button !== 0) return;
+        e.preventDefault();
+        origin = point(e);
+        shot.crop = null;
+        drawCrop();
+        els.cropStage.setPointerCapture(e.pointerId);
+    });
+    els.cropStage.addEventListener("pointermove", (e) => {
+        if (!origin || !shot) return;
+        const p = point(e);
+        shot.crop = { x: Math.min(origin.x, p.x), y: Math.min(origin.y, p.y), w: Math.abs(p.x - origin.x), h: Math.abs(p.y - origin.y) };
+        drawCrop();
+    });
+    const end = () => {
+        if (!origin) return;
+        origin = null;
+        // A click or a tiny drag means "the whole view".
+        const r = els.cropImg.getBoundingClientRect();
+        if (shot?.crop && (shot.crop.w * r.width < 8 || shot.crop.h * r.height < 8)) { shot.crop = null; drawCrop(); }
+    };
+    els.cropStage.addEventListener("pointerup", end);
+    els.cropStage.addEventListener("pointercancel", end);
+
+    els.capture.addEventListener("click", startCapture);
+    $("crop-attach").addEventListener("click", attachShot);
+    $("crop-cancel").addEventListener("click", closeCropper);
+    $("crop-close").addEventListener("click", closeCropper);
+    els.cropper.addEventListener("keydown", (e) => { if (e.key === "Escape") closeCropper(); });
+    $("attachment-remove").addEventListener("click", () => { setPendingImage(null); els.input.focus(); });
 };
 
 // ---------- History ----------
@@ -560,6 +696,7 @@ const init = async () => {
     });
     els.input.addEventListener("input", () => { autosize(); updateSlash(); });
     els.input.addEventListener("blur", hideSlash);
+    initCropper();
 
     els.include.addEventListener("change", () => browser.storage.local.set({ includePage: els.include.checked }));
     document.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", () => runAction(b.dataset.action)));
@@ -579,6 +716,7 @@ const init = async () => {
     $("new-chat").addEventListener("click", () => {
         if (busy) return;
         conv = freshConv();
+        setPendingImage(null);
         saveConv();
         renderAll();
         els.input.focus();

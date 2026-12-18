@@ -89,7 +89,7 @@ Useful if the reviewer asks.
 |---|---|
 | `storage` | Settings, API keys, custom prompts and conversation history (`storage.local`), current conversation (`storage.session`). History is opt-in and can be deleted in the settings. |
 | `tabs` | Show the title, URL and favicon of the active tab in the sidebar and follow tab changes |
-| `activeTab` | Read the current page after a user action (button, context menu) |
+| `activeTab` | Read the current page, or capture its visible area on the screenshot button, after a user action |
 | `scripting` | Inject the text-extraction function into the page when the user asks for it |
 | `menus` | Context-menu entries: summarize the page, explain / translate the selection |
 | Host: `api.anthropic.com`, `api.openai.com`, `*.ai.cloud.ovh.net` | Call the AI providers' APIs |
