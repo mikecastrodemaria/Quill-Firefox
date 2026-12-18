@@ -17,7 +17,7 @@ Quill is a browser add-on published by Supersonique Studio SARL. It has no serve
 
 ## Data sent to the AI provider you choose
 
-When you send a message, Quill sends it directly from your browser to the provider you configured: Anthropic, OpenAI, OVHcloud AI Endpoints, or your own Ollama server. The request contains:
+When you send a message, Quill sends it directly from your browser to the provider you configured: Anthropic, OpenAI, OVHcloud AI Endpoints, your own Ollama server, or a custom OpenAI-compatible endpoint whose URL you entered yourself. The request contains:
 
 - your message and the previous messages of the conversation;
 - your API key for that provider (as an authentication header);
@@ -31,6 +31,7 @@ Each provider's own privacy policy applies to the data it receives:
 - OpenAI: <https://openai.com/policies/privacy-policy>
 - OVHcloud: <https://www.ovhcloud.com/en/terms-and-conditions/privacy-policy/>
 - Ollama runs on your own machine or server.
+- Custom endpoint: the policy of the service behind the URL you entered applies. Quill asks Firefox for access to that single host, and you can revoke it at any time.
 
 ## Your control
 

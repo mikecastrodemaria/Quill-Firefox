@@ -106,7 +106,7 @@ Priorities: **P0** = v0.1 (MVP), **P1** = v0.2–v0.5, **P2** = v1.0+.
 | F-21 | Several providers can be enabled; the active one is picked in the sidebar | P0 |
 | F-22 | Per provider: API key, URL (OVH/Ollama), model; live model list | P0 |
 | F-23 | "Test connection" button | P0 |
-| F-24 | Generic "OpenAI-compatible" endpoint (LM Studio, vLLM, Mistral, Groq, OpenRouter…) with a free URL | P1 |
+| F-24 | Generic "OpenAI-compatible" endpoint (LM Studio, vLLM, Mistral, Groq, OpenRouter…) with a free URL (done: `custom` provider, host access requested on demand) | P1 |
 | F-25 | Customizable system prompt | P1 |
 | F-26 | Import settings from Quill for Thunderbird (JSON export/import) | P2 |
 

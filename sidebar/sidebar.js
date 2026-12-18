@@ -112,7 +112,7 @@ const refreshProviders = async () => {
     for (const id of ids) {
         const opt = document.createElement("option");
         opt.value = id;
-        opt.textContent = `${PROVIDERS[id].short} · ${providers[id].model}`;
+        opt.textContent = [PROVIDERS[id].short, providers[id].model].filter(Boolean).join(" · ");
         opt.selected = id === active;
         els.provider.appendChild(opt);
     }

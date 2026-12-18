@@ -1,12 +1,13 @@
 // Quill - Multi-provider API layer
-// Anthropic (Claude), OpenAI, OVHcloud AI Endpoints (OpenAI-compatible), Ollama
+// Anthropic (Claude), OpenAI, OVHcloud AI Endpoints (OpenAI-compatible), Ollama,
+// and any custom OpenAI-compatible endpoint
 
 import { PROVIDERS, OLLAMA_DEFAULT_URL, OVH_DEFAULT_URL } from './providers.js';
 
 const GENERATE_TIMEOUT = 180000;
 const LIST_TIMEOUT = 10000;
 
-// kind: auth | rate | network | timeout | empty | http
+// kind: auth | rate | network | timeout | empty | http | nokey | nourl | nomodel
 export class QuillError extends Error {
     constructor(kind, provider, detail = "", status = 0) {
         super(detail || kind);
@@ -116,6 +117,11 @@ export const fetchResponse = async (config, messages) => {
         throw new QuillError("nokey", provider);
     }
 
+    if (provider === "custom") {
+        if (!trimUrl(config.url, "")) throw new QuillError("nourl", provider);
+        if (!config.model) throw new QuillError("nomodel", provider);
+    }
+
     let text;
     if (provider === "anthropic") {
         text = await generateAnthropic(config, messages);
@@ -123,6 +129,8 @@ export const fetchResponse = async (config, messages) => {
         text = await generateOllama(config, messages);
     } else if (provider === "ovh") {
         text = await generateOpenAICompatible("ovh", trimUrl(config.url, OVH_DEFAULT_URL), "max_tokens", config, messages);
+    } else if (provider === "custom") {
+        text = await generateOpenAICompatible("custom", trimUrl(config.url, ""), "max_tokens", config, messages);
     } else {
         text = await generateOpenAICompatible("openai", "https://api.openai.com/v1", "max_completion_tokens", config, messages);
     }
@@ -175,19 +183,56 @@ const listOllama = async ({ url }) => {
     return (data.models || []).map(m => ({ id: m.name, name: m.name }));
 };
 
+// Unknown server: keep everything that is not obviously a non-chat model.
+const listCustom = async ({ apiKey, url }) => {
+    const base = trimUrl(url, "");
+    if (!base) throw new QuillError("nourl", "custom");
+    const data = await request("custom", `${base}/models`, { headers: jsonHeaders(apiKey) }, LIST_TIMEOUT);
+    const list = Array.isArray(data) ? data : (data.data || []);
+    return list
+        .filter(m => typeof m.id === "string")
+        .filter(m => !/embed|whisper|tts|rerank|moderation|guard|stable-diffusion|^bge-/i.test(m.id))
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map(m => ({ id: m.id, name: m.id }));
+};
+
 export const fetchProviderModels = (provider, config) => {
     if (provider === "anthropic") return listAnthropic(config);
     if (provider === "openai") return listOpenAI(config);
     if (provider === "ovh") return listOvh(config);
+    if (provider === "custom") return listCustom(config);
     return listOllama(config);
 };
 
 // ============ CONNECTION TEST ============
 // Resolves with the live model list when credentials work, throws otherwise.
 
+// Model lists are often public (OpenRouter) or missing altogether, so the
+// real proof is a 1-token chat call on the chosen model.
+const testCustom = async (config) => {
+    const base = trimUrl(config.url, "");
+    if (!base) throw new QuillError("nourl", "custom");
+
+    let models = [];
+    let listError = null;
+    try { models = await listCustom(config); } catch (error) { listError = error; }
+
+    const model = config.model || models[0]?.id;
+    if (!model) throw listError || new QuillError("nomodel", "custom");
+
+    await request("custom", `${base}/chat/completions`, {
+        method: "POST",
+        headers: jsonHeaders(config.apiKey),
+        body: JSON.stringify({ model, messages: [{ role: "user", content: "Hi" }], max_tokens: 1 })
+    }, 30000);
+    return models;
+};
+
 export const testProvider = async (provider, config) => {
     const def = PROVIDERS[provider];
     if (!def.noKey && !def.keyOptional && !config.apiKey) throw new QuillError("nokey", provider);
+
+    if (provider === "custom") return testCustom(config);
 
     const models = await fetchProviderModels(provider, config);
 

@@ -14,7 +14,7 @@ Full specification: [SPECIFICATION.md](SPECIFICATION.md). Chromium version: [Qui
 
 - Sidebar toggled from the Quill toolbar button or `Alt+Shift+Q`
 - Multi-turn chat, Markdown rendering, Copy button, conversation kept for the browser session
-- Providers: **Anthropic (Claude)**, **OpenAI**, **OVHcloud AI Endpoints**, **Ollama** (local), switchable from the sidebar header
+- Providers: **Anthropic (Claude)**, **OpenAI**, **OVHcloud AI Endpoints**, **Ollama** (local), plus any **custom OpenAI-compatible endpoint** (OpenRouter, Mistral, Groq, LM Studio, vLLM...), switchable from the sidebar header
 - "Current page" card (favicon, title, URL) following the active tab
 - **Page** toggle: attaches the page title, URL and text to your message (once per page)
 - Quick actions: Summarize, Key points, Translate, Explain selection
