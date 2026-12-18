@@ -4,7 +4,7 @@ import '../core/compat.js';
 import { fetchResponse } from '../core/API.js';
 import { PROVIDERS, loadProviderState, getActiveProviderConfig, setActiveProvider } from '../core/providers.js';
 import { getLanguage, t, applyI18n, formatError, PAGE_RULES } from '../core/i18n.js';
-import { getActiveTab, isRestricted, readPage, requestPageAccess, formatPage } from '../core/page.js';
+import { getActiveTab, isRestricted, readPage, requestPageAccess, formatPage, estimateTokens, formatTokens } from '../core/page.js';
 import { renderMarkdown } from '../core/markdown.js';
 import { newId, loadPrompts, usablePrompts, needsSelection, fillTemplate, isHistoryOn, titleOf,
     loadThread, saveThread, deleteThread, searchThreads, toMarkdown, withoutImages } from '../core/store.js';
@@ -22,6 +22,7 @@ const els = {
     pageIcon: $("page-icon"),
     pageTitle: $("page-title"),
     pageUrl: $("page-url"),
+    pageSize: $("page-size"),
     notice: $("page-notice"),
     noticeText: $("page-notice-text"),
     grant: $("grant-access"),
@@ -199,8 +200,34 @@ const updatePage = async () => {
     els.include.disabled = restricted;
     els.include.closest("label").title = restricted ? t(lang, "pageRestricted") : t(lang, "includePageTitle");
     refreshActions();
+    schedulePageSize();
     if (restricted && url) showNotice(t(lang, "pageRestricted"));
     else els.notice.hidden = true;
+};
+
+// Size of what "Page" would send. The page is read only while the toggle is on,
+// and never asks for permission: without access there is simply no figure.
+let sizeRun = 0;
+let sizeTimer;
+const updatePageSize = async () => {
+    const run = ++sizeRun;
+    const hide = () => { if (run === sizeRun) els.pageSize.hidden = true; };
+    if (!els.include.checked || isRestricted(currentTab?.url)) return hide();
+    let page;
+    try {
+        page = await readPage(currentTab, await maxPageChars());
+    } catch {
+        return hide();
+    }
+    if (run !== sizeRun) return;
+    const tokens = formatTokens(estimateTokens(formatPage(page)));
+    els.pageSize.textContent = t(lang, "pageSize", { n: tokens });
+    els.pageSize.title = t(lang, page.truncated ? "pageSizeTruncated" : "pageSizeTitle", { c: page.chars.toLocaleString(lang) });
+    els.pageSize.hidden = false;
+};
+const schedulePageSize = () => {
+    clearTimeout(sizeTimer);
+    sizeTimer = setTimeout(updatePageSize, 300);
 };
 
 const pageErrorNotice = (error) => {
@@ -244,7 +271,7 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
                 const page = await readPage(currentTab, await maxPageChars());
                 content = `${formatPage(page)}\n\n${text}`;
                 conv.pageSent = url;
-                tag = tag || `📄 ${page.title || url}`;
+                tag = tag || `📄 ${page.title || url} · ${t(lang, "pageSize", { n: formatTokens(estimateTokens(formatPage(page))) })}`;
             } catch (error) {
                 pageErrorNotice(error);
                 if (error.kind === "permission") retry = () => send(text, { attachPage, display, tag, fromInput, restore });
@@ -698,7 +725,10 @@ const init = async () => {
     els.input.addEventListener("blur", hideSlash);
     initCropper();
 
-    els.include.addEventListener("change", () => browser.storage.local.set({ includePage: els.include.checked }));
+    els.include.addEventListener("change", () => {
+        browser.storage.local.set({ includePage: els.include.checked });
+        updatePageSize();
+    });
     document.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", () => runAction(b.dataset.action)));
     els.provider.addEventListener("change", () => setActiveProvider(els.provider.value));
 
@@ -707,6 +737,7 @@ const init = async () => {
         requestPageAccess().then((granted) => {
             if (!granted) return;
             els.notice.hidden = true;
+            updatePageSize();
             const again = retry;
             retry = null;
             again?.();

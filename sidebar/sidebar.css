@@ -300,3 +300,6 @@ body { position: relative; }
 }
 .crop-stage { overflow: hidden; }
 .crop-actions { justify-content: flex-end; }
+
+/* ---------- Page size ---------- */
+.page-size { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }

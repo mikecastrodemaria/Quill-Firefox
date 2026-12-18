@@ -123,7 +123,7 @@ Priorities: **P0** = v0.1 (MVP), **P1** = v0.2–v0.5, **P2** = v1.0+.
 | F-36 | Site access requested **on demand** (optional permission), not at install | P0 |
 | F-37 | Page content sent once per page change (not repeated with every message) | P0 |
 | F-38 | Read PDFs opened in Firefox and YouTube transcripts | P2 |
-| F-39 | Readability-style extraction (better main-content detection) | P1 |
+| F-39 | Readability-style extraction (better main-content detection). Done without a library: noise and hidden elements skipped, light Markdown, token estimate | P1 |
 | F-40 | Tab screenshot sent to vision models. Done: visible area or cropped region, on click only, not kept in history | P2 |
 | F-41 | Multi-tab interaction ("compare this tab with that one") | P2 |
 

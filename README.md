@@ -16,7 +16,8 @@ Full specification: [SPECIFICATION.md](SPECIFICATION.md). Chromium version: [Qui
 - Multi-turn chat, Markdown rendering, Copy button, Markdown export, optional local conversation history with search (off by default)
 - Providers: **Anthropic (Claude)**, **OpenAI**, **OVHcloud AI Endpoints**, **Ollama** (local), plus any **custom OpenAI-compatible endpoint** (OpenRouter, Mistral, Groq, LM Studio, vLLM...), switchable from the sidebar header
 - "Current page" card (favicon, title, URL) following the active tab
-- **Page** toggle: attaches the page title, URL and text to your message (once per page)
+- **Page** toggle: attaches the page title, URL and text to your message (once per page), and shows its estimated size in tokens before you send
+- Page text is cleaned first: menus, footers, sidebars, cookie banners and hidden elements are left out; headings and lists are kept as light Markdown
 - Quick actions: Summarize, Key points, Translate, Explain selection
 - **Screenshot** button: attaches the visible part of the page, or an area you drag over it, for vision-capable models (Claude, GPT-4o, Ollama vision models...)
 - Your own prompts: each one is a button and a `/command` (type `/` in the message box), with `{{selection}}` and `{{input}}` variables
