@@ -6,9 +6,10 @@ Full specification: [SPECIFICATION.md](SPECIFICATION.md). Chromium version: [Qui
 
 ![Quill summarizing the current page in the sidebar](screenshots/1-summarize.png)
 
-| Explain a selection | Settings |
+| | |
 |---|---|
-| ![Explain the selected text](screenshots/2-explain-selection.png) | ![Options page](screenshots/3-options.png) |
+| ![Ask a vision model about a screenshot](screenshots/2-screenshot.png) | ![Slash commands and custom prompts](screenshots/3-commands.png) |
+| ![Local conversation history](screenshots/4-history.png) | ![Custom provider and custom prompts in the options](screenshots/5-options.png) |
 
 ## Features (v0.2)
 
