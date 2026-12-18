@@ -58,6 +58,20 @@ export const PROVIDERS = {
             { id: "mistral", name: "mistral" },
             { id: "qwen2.5", name: "qwen2.5" }
         ]
+    },
+    // Any server that speaks the OpenAI chat completions API: OpenRouter,
+    // Mistral, Groq, DeepSeek, LM Studio, vLLM, llama.cpp...
+    custom: {
+        label: "Custom (OpenAI-compatible)",
+        short: "Custom",
+        keyPlaceholder: "sk-...",
+        keyOptional: true,
+        hasUrl: true,
+        freeModel: true,
+        defaultUrl: "",
+        urlPlaceholder: "https://openrouter.ai/api/v1",
+        defaultModel: "",
+        models: []
     }
 };
 

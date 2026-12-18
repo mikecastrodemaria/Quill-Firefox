@@ -51,7 +51,39 @@
             <p class="muted small" data-i18n="optProvidersHelp"></p>
             <div id="providers"></div>
         </section>
+
+        <section id="prompts">
+            <h2 data-i18n="optPrompts">Custom prompts</h2>
+            <p class="muted small" data-i18n="optPromptsHelp"></p>
+            <div id="prompt-list"></div>
+            <button id="prompt-add" class="btn" data-i18n="optPromptAdd">Add a prompt</button>
+        </section>
+
+        <section>
+            <h2 data-i18n="optHistory">History</h2>
+            <div class="card">
+                <label class="check"><input type="checkbox" id="keep-history"> <span data-i18n="optKeepHistory">Keep my conversations on this device</span></label>
+                <p class="hint muted small" data-i18n="optHistoryHelp"></p>
+                <div class="row history-row">
+                    <button id="history-clear" class="btn" data-i18n="optHistoryClear">Delete all history</button>
+                    <span id="history-count" class="muted small"></span>
+                </div>
+            </div>
+        </section>
     </div>
+
+    <template id="prompt-tpl">
+        <div class="card prompt">
+            <div class="row">
+                <span class="slash muted">/</span>
+                <input type="text" class="q-trigger" spellcheck="false" autocomplete="off" data-i18n-placeholder="optPromptTrigger">
+                <input type="text" class="q-label" data-i18n-placeholder="optPromptLabel">
+                <button class="btn q-delete" data-i18n="optPromptDelete">Delete</button>
+            </div>
+            <textarea class="q-prompt" rows="3" data-i18n-placeholder="optPromptText"></textarea>
+            <label class="check"><input type="checkbox" class="q-page"> <span data-i18n="optPromptPage">Attach the current page</span></label>
+        </div>
+    </template>
 
     <template id="provider-tpl">
         <div class="card provider">
@@ -74,6 +106,8 @@
                     <label data-i18n="optModel">Model</label>
                     <div class="row">
                         <select class="p-model"></select>
+                        <input type="text" class="p-model-input" spellcheck="false" autocomplete="off" hidden>
+                        <datalist class="p-model-list"></datalist>
                         <button class="btn p-load" data-i18n="optLoadModels">Load models</button>
                     </div>
                 </div>

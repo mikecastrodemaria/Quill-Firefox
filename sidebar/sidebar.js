@@ -4,8 +4,11 @@ import '../core/compat.js';
 import { fetchResponse } from '../core/API.js';
 import { PROVIDERS, loadProviderState, getActiveProviderConfig, setActiveProvider } from '../core/providers.js';
 import { getLanguage, t, applyI18n, formatError, PAGE_RULES } from '../core/i18n.js';
-import { getActiveTab, isRestricted, readPage, requestPageAccess, formatPage } from '../core/page.js';
+import { getActiveTab, isRestricted, readPage, requestPageAccess, formatPage, estimateTokens, formatTokens } from '../core/page.js';
 import { renderMarkdown } from '../core/markdown.js';
+import { newId, loadPrompts, usablePrompts, needsSelection, fillTemplate, isHistoryOn, titleOf,
+    loadThread, saveThread, deleteThread, searchThreads, toMarkdown, withoutImages } from '../core/store.js';
+import { captureTab, toAttachment, imageUrl } from '../core/capture.js';
 
 const DEFAULT_PAGE_CHARS = 20000;
 const $ = (id) => document.getElementById(id);
@@ -19,10 +22,22 @@ const els = {
     pageIcon: $("page-icon"),
     pageTitle: $("page-title"),
     pageUrl: $("page-url"),
+    pageSize: $("page-size"),
     notice: $("page-notice"),
     noticeText: $("page-notice-text"),
     grant: $("grant-access"),
-    actions: [...document.querySelectorAll("[data-action]")]
+    customActions: $("custom-actions"),
+    slashMenu: $("slash-menu"),
+    history: $("history"),
+    historyList: $("history-list"),
+    historySearch: $("history-search"),
+    capture: $("capture"),
+    attachment: $("attachment"),
+    attachmentImg: $("attachment-img"),
+    cropper: $("cropper"),
+    cropStage: $("crop-stage"),
+    cropImg: $("crop-img"),
+    cropBox: $("crop-box")
 };
 
 let lang = "en";
@@ -33,7 +48,14 @@ let retry = null;          // re-runs a send that failed for lack of page access
 let lastPendingTs = 0;
 // messages: API turns { role, content, display?, tag? } (system prompt is added at send time).
 // pageSent: URL of the last page whose content was attached, so a page is sent only once.
-let conv = { messages: [], pageSent: "" };
+// id/created identify the conversation in the local history.
+const freshConv = () => ({ id: newId(), created: Date.now(), messages: [], pageSent: "" });
+let conv = freshConv();
+let prompts = [];          // usable custom prompts
+let slashItems = [];       // commands currently listed in the / menu
+let slashIndex = 0;
+let pendingImage = null;   // screenshot waiting to go with the next message
+let shot = null;           // capture being cropped: { url, crop }
 
 // ---------- Rendering ----------
 
@@ -75,6 +97,19 @@ const addBubble = (m) => {
         setMarkdown(div, m.content);
     } else {
         div.textContent = m.display ?? m.content;
+        for (const image of m.images || []) {
+            const img = document.createElement("img");
+            img.className = "shot";
+            img.alt = t(lang, "captureTitle");
+            img.src = imageUrl(image);
+            div.appendChild(img);
+        }
+        if (m.imageDropped) {
+            const note = document.createElement("span");
+            note.className = "tag";
+            note.textContent = t(lang, "imageDropped");
+            div.appendChild(note);
+        }
         if (m.tag) {
             const tag = document.createElement("span");
             tag.className = "tag";
@@ -95,12 +130,35 @@ const renderAll = () => {
 
 const clearTransient = () => els.messages.querySelectorAll(".msg.error, .msg.info").forEach(el => el.remove());
 
-const saveConv = () => browser.storage.session.set({ conversation: conv });
+// The session copy survives a panel reload; the history copy survives a browser restart.
+const saveConv = async () => {
+    try {
+        await browser.storage.session.set({ conversation: conv });
+    } catch (error) {
+        // Too many screenshots for the session quota: keep the text.
+        console.warn("Quill: session copy saved without images", error);
+        await browser.storage.session.set({ conversation: { ...conv, messages: withoutImages(conv.messages) } });
+    }
+    if (conv.messages.length && await isHistoryOn()) {
+        await saveThread(conv).catch(error => console.warn("Quill: history not saved", error));
+    }
+};
+
+// Built-in actions all read the page; a custom prompt only does when it asks to.
+const refreshActions = () => {
+    const restricted = isRestricted(currentTab?.url);
+    document.querySelectorAll("[data-action]").forEach(b => { b.disabled = busy || restricted; });
+    els.customActions.querySelectorAll("[data-prompt]").forEach((b) => {
+        const p = prompts.find(x => x.id === b.dataset.prompt);
+        b.disabled = busy || (restricted && !!p && (p.usePage || needsSelection(p.prompt)));
+    });
+};
 
 const setBusy = (value) => {
     busy = value;
     els.send.disabled = value;
-    els.actions.forEach(b => { b.disabled = value || isRestricted(currentTab?.url); });
+    els.capture.disabled = value;
+    refreshActions();
 };
 
 // ---------- Providers ----------
@@ -112,7 +170,7 @@ const refreshProviders = async () => {
     for (const id of ids) {
         const opt = document.createElement("option");
         opt.value = id;
-        opt.textContent = `${PROVIDERS[id].short} · ${providers[id].model}`;
+        opt.textContent = [PROVIDERS[id].short, providers[id].model].filter(Boolean).join(" · ");
         opt.selected = id === active;
         els.provider.appendChild(opt);
     }
@@ -141,9 +199,35 @@ const updatePage = async () => {
 
     els.include.disabled = restricted;
     els.include.closest("label").title = restricted ? t(lang, "pageRestricted") : t(lang, "includePageTitle");
-    els.actions.forEach(b => { b.disabled = busy || restricted; });
+    refreshActions();
+    schedulePageSize();
     if (restricted && url) showNotice(t(lang, "pageRestricted"));
     else els.notice.hidden = true;
+};
+
+// Size of what "Page" would send. The page is read only while the toggle is on,
+// and never asks for permission: without access there is simply no figure.
+let sizeRun = 0;
+let sizeTimer;
+const updatePageSize = async () => {
+    const run = ++sizeRun;
+    const hide = () => { if (run === sizeRun) els.pageSize.hidden = true; };
+    if (!els.include.checked || isRestricted(currentTab?.url)) return hide();
+    let page;
+    try {
+        page = await readPage(currentTab, await maxPageChars());
+    } catch {
+        return hide();
+    }
+    if (run !== sizeRun) return;
+    const tokens = formatTokens(estimateTokens(formatPage(page)));
+    els.pageSize.textContent = t(lang, "pageSize", { n: tokens });
+    els.pageSize.title = t(lang, page.truncated ? "pageSizeTruncated" : "pageSizeTitle", { c: page.chars.toLocaleString(lang) });
+    els.pageSize.hidden = false;
+};
+const schedulePageSize = () => {
+    clearTimeout(sizeTimer);
+    sizeTimer = setTimeout(updatePageSize, 300);
 };
 
 const pageErrorNotice = (error) => {
@@ -165,12 +249,17 @@ const systemPrompt = () => `${t(lang, "system")}\n\n${PAGE_RULES[lang] || PAGE_R
  * attachPage:  join the current page's content (once per page)
  * display/tag: what the user bubble shows
  * fromInput:   restore the text into the input box on failure
+ * restore:     what to put back instead (a /command as it was typed)
+ * A pending screenshot always goes with the message.
  */
-const send = async (text, { attachPage = els.include.checked, display, tag = "", fromInput = false } = {}) => {
+const send = async (text, { attachPage = els.include.checked, display, tag = "", fromInput = false, restore } = {}) => {
     text = text.trim();
     if (!text || busy) return;
+    const image = pendingImage;
     clearTransient();
     retry = null;
+    const typed = restore ?? (fromInput ? text : null);
+    const putBack = () => { if (typed !== null) { els.input.value = typed; autosize(); } };
 
     let content = text;
     const previousPage = conv.pageSent;
@@ -182,11 +271,11 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
                 const page = await readPage(currentTab, await maxPageChars());
                 content = `${formatPage(page)}\n\n${text}`;
                 conv.pageSent = url;
-                tag = tag || `📄 ${page.title || url}`;
+                tag = tag || `📄 ${page.title || url} · ${t(lang, "pageSize", { n: formatTokens(estimateTokens(formatPage(page))) })}`;
             } catch (error) {
                 pageErrorNotice(error);
-                if (error.kind === "permission") retry = () => send(text, { attachPage, display, tag, fromInput });
-                if (fromInput) els.input.value = text;
+                if (error.kind === "permission") retry = () => send(text, { attachPage, display, tag, fromInput, restore });
+                putBack();
                 return;
             }
         } else {
@@ -195,9 +284,10 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
     }
 
     const userMsg = { role: "user", content, display: display ?? text, tag };
+    if (image) { userMsg.images = [image]; setPendingImage(null); }
     conv.messages.push(userMsg);
     const userBubble = addBubble(userMsg);
-    if (fromInput) { els.input.value = ""; autosize(); }
+    if (typed !== null) { els.input.value = ""; autosize(); }
     setBusy(true);
 
     const pending = document.createElement("div");
@@ -225,8 +315,11 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
         conv.pageSent = previousPage;
         userBubble.remove();
         pending.remove();
-        if (fromInput) els.input.value = text;
-        addBubble({ role: "error", content: formatError(lang, error, config.label) });
+        putBack();
+        if (image) setPendingImage(image);
+        let message = formatError(lang, error, config.label);
+        if (image && error.kind === "http") message += ` ${t(lang, "errVision")}`;
+        addBubble({ role: "error", content: message });
     } finally {
         setBusy(false);
         els.input.focus();
@@ -267,6 +360,325 @@ const runAction = async (action) => {
     }
 };
 
+// ---------- Custom prompts and / commands ----------
+
+const runPrompt = async (p, input = "", restore) => {
+    clearTransient();
+    let selection = "";
+    if (needsSelection(p.prompt)) {
+        let page;
+        try {
+            page = await readPage(await getActiveTab(), await maxPageChars());
+        } catch (error) {
+            pageErrorNotice(error);
+            if (error.kind === "permission") retry = () => runPrompt(p, input, restore);
+            return;
+        }
+        if (!page.selection) return addBubble({ role: "info", content: t(lang, "noSelection") });
+        selection = page.selection;
+    }
+    const label = p.label || `/${p.trigger}`;
+    const shown = [input, selection].filter(Boolean).join("\n");
+    const excerpt = shown.length > 140 ? `${shown.slice(0, 140)}…` : shown;
+    return send(fillTemplate(p.prompt, { input, selection }), {
+        attachPage: !!p.usePage,
+        display: excerpt ? `${label}\n${excerpt}` : label,
+        restore
+    });
+};
+
+const commands = () => [
+    ...Object.keys(PAGE_ACTIONS).map(id => ({ trigger: id, label: t(lang, PAGE_ACTIONS[id][1]), action: id })),
+    { trigger: "explain", label: t(lang, "actExplain"), action: "explain" },
+    ...prompts.map(p => ({ trigger: p.trigger, label: p.label || p.trigger, prompt: p }))
+];
+
+const runCommand = (cmd, input = "", restore) => {
+    if (cmd.action) { els.input.value = ""; autosize(); return runAction(cmd.action); }
+    if (restore === undefined) { els.input.value = ""; autosize(); }
+    return runPrompt(cmd.prompt, input, restore);
+};
+
+// "/trigger rest of the message" typed in the input box.
+const parseCommand = (text) => {
+    const match = /^\/([a-z0-9-]+)(?:\s+([\s\S]*))?$/i.exec(text.trim());
+    if (!match) return null;
+    const cmd = commands().find(c => c.trigger === match[1].toLowerCase());
+    return cmd ? { cmd, input: (match[2] || "").trim() } : null;
+};
+
+const submit = () => {
+    if (busy) return;
+    const text = els.input.value;
+    const parsed = parseCommand(text);
+    hideSlash();
+    if (parsed) return runCommand(parsed.cmd, parsed.input, text.trim());
+    // A screenshot alone is a valid message.
+    if (!text.trim() && pendingImage) return send(t(lang, "pDescribeImage"), { restore: "" });
+    return send(text, { fromInput: true });
+};
+
+const hideSlash = () => { els.slashMenu.hidden = true; slashItems = []; };
+
+const renderSlash = () => {
+    els.slashMenu.textContent = "";
+    slashItems.forEach((cmd, i) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "slash-item";
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", String(i === slashIndex));
+        const name = document.createElement("span");
+        name.className = "slash-name";
+        name.textContent = `/${cmd.trigger}`;
+        const label = document.createElement("span");
+        label.className = "muted small";
+        label.textContent = cmd.label;
+        item.append(name, label);
+        // mousedown keeps the focus in the textarea
+        item.addEventListener("mousedown", (e) => { e.preventDefault(); hideSlash(); runCommand(cmd); });
+        els.slashMenu.appendChild(item);
+    });
+    els.slashMenu.hidden = !slashItems.length;
+    els.slashMenu.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+};
+
+// The menu is only shown while the command name itself is being typed.
+const updateSlash = () => {
+    const match = /^\/([a-z0-9-]*)$/i.exec(els.input.value);
+    if (!match) return hideSlash();
+    const prefix = match[1].toLowerCase();
+    slashItems = commands().filter(c => c.trigger.startsWith(prefix));
+    slashIndex = 0;
+    renderSlash();
+};
+
+// Returns true when the key was used by the menu.
+const slashKey = (e) => {
+    if (els.slashMenu.hidden || !slashItems.length) return false;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const step = e.key === "ArrowDown" ? 1 : -1;
+        slashIndex = (slashIndex + step + slashItems.length) % slashItems.length;
+        renderSlash();
+    } else if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        const cmd = slashItems[slashIndex];
+        hideSlash();
+        runCommand(cmd);
+    } else if (e.key === "Tab") {
+        els.input.value = `/${slashItems[slashIndex].trigger} `;
+        hideSlash();
+    } else if (e.key === "Escape") {
+        hideSlash();
+    } else {
+        return false;
+    }
+    e.preventDefault();
+    return true;
+};
+
+const refreshPrompts = async () => {
+    prompts = usablePrompts(await loadPrompts());
+    els.customActions.textContent = "";
+    for (const p of prompts) {
+        const chip = document.createElement("button");
+        chip.className = "chip-btn";
+        chip.dataset.prompt = p.id;
+        chip.textContent = p.label || `/${p.trigger}`;
+        chip.title = `/${p.trigger}`;
+        chip.addEventListener("click", () => runPrompt(p));
+        els.customActions.appendChild(chip);
+    }
+    refreshActions();
+};
+
+// ---------- Screenshot ----------
+
+const setPendingImage = (image) => {
+    pendingImage = image;
+    els.attachment.hidden = !image;
+    if (image) els.attachmentImg.src = imageUrl(image);
+    else els.attachmentImg.removeAttribute("src");
+};
+
+const drawCrop = () => {
+    const c = shot?.crop;
+    els.cropBox.hidden = !c;
+    if (!c) return;
+    els.cropBox.style.left = `${c.x * 100}%`;
+    els.cropBox.style.top = `${c.y * 100}%`;
+    els.cropBox.style.width = `${c.w * 100}%`;
+    els.cropBox.style.height = `${c.h * 100}%`;
+};
+
+const closeCropper = () => {
+    shot = null;
+    els.cropper.hidden = true;
+    els.cropImg.removeAttribute("src");
+    els.input.focus();
+};
+
+const startCapture = async () => {
+    if (busy) return;
+    clearTransient();
+    let url;
+    try {
+        url = await captureTab(windowId);
+    } catch (error) {
+        console.warn("Quill: capture failed", error);
+        // Same permission as reading the page; browser pages can never be captured.
+        if (isRestricted(currentTab?.url)) return showNotice(t(lang, "captureRestricted"));
+        retry = startCapture;
+        return showNotice(t(lang, "captureNeedsAccess"), true);
+    }
+    shot = { url, crop: null };
+    els.cropImg.src = url;
+    drawCrop();
+    els.cropper.hidden = false;
+    $("crop-attach").focus();
+};
+
+const attachShot = async () => {
+    if (!shot) return;
+    try {
+        setPendingImage(await toAttachment(shot.url, shot.crop));
+    } catch (error) {
+        console.error("Quill:", error);
+    }
+    closeCropper();
+};
+
+// Drag on the capture to keep only one area. Positions are fractions of the image.
+const initCropper = () => {
+    let origin = null;
+    const point = (e) => {
+        const r = els.cropImg.getBoundingClientRect();
+        return {
+            x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
+            y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))
+        };
+    };
+    els.cropStage.addEventListener("pointerdown", (e) => {
+        if (!shot || e.button !== 0) return;
+        e.preventDefault();
+        origin = point(e);
+        shot.crop = null;
+        drawCrop();
+        els.cropStage.setPointerCapture(e.pointerId);
+    });
+    els.cropStage.addEventListener("pointermove", (e) => {
+        if (!origin || !shot) return;
+        const p = point(e);
+        shot.crop = { x: Math.min(origin.x, p.x), y: Math.min(origin.y, p.y), w: Math.abs(p.x - origin.x), h: Math.abs(p.y - origin.y) };
+        drawCrop();
+    });
+    const end = () => {
+        if (!origin) return;
+        origin = null;
+        // A click or a tiny drag means "the whole view".
+        const r = els.cropImg.getBoundingClientRect();
+        if (shot?.crop && (shot.crop.w * r.width < 8 || shot.crop.h * r.height < 8)) { shot.crop = null; drawCrop(); }
+    };
+    els.cropStage.addEventListener("pointerup", end);
+    els.cropStage.addEventListener("pointercancel", end);
+
+    els.capture.addEventListener("click", startCapture);
+    $("crop-attach").addEventListener("click", attachShot);
+    $("crop-cancel").addEventListener("click", closeCropper);
+    $("crop-close").addEventListener("click", closeCropper);
+    els.cropper.addEventListener("keydown", (e) => { if (e.key === "Escape") closeCropper(); });
+    $("attachment-remove").addEventListener("click", () => { setPendingImage(null); els.input.focus(); });
+};
+
+// ---------- History ----------
+
+const formatDate = (ts) => {
+    try { return new Date(ts).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" }); }
+    catch { return new Date(ts).toLocaleString(); }
+};
+
+const closeHistory = () => { els.history.hidden = true; els.input.focus(); };
+
+const openThread = async (id) => {
+    if (busy) return;
+    const thread = await loadThread(id);
+    if (!thread) return renderHistory();
+    conv = { id: thread.id, created: thread.created, messages: thread.messages, pageSent: thread.pageSent || "" };
+    await browser.storage.session.set({ conversation: conv });
+    renderAll();
+    closeHistory();
+};
+
+const renderHistory = async () => {
+    const entries = await searchThreads(els.historySearch.value);
+    els.historyList.textContent = "";
+    if (!entries.length) {
+        const empty = document.createElement("p");
+        empty.className = "muted small history-empty";
+        const on = await isHistoryOn();
+        empty.textContent = t(lang, on ? "historyEmpty" : "historyOff");
+        els.historyList.appendChild(empty);
+        if (!on) {
+            const enable = document.createElement("button");
+            enable.className = "btn history-enable";
+            enable.textContent = t(lang, "historyEnable");
+            enable.addEventListener("click", async () => {
+                await browser.storage.local.set({ keepHistory: true });
+                await saveConv();
+                renderHistory();
+            });
+            els.historyList.appendChild(enable);
+        }
+        return;
+    }
+    for (const entry of entries) {
+        const row = document.createElement("div");
+        row.className = "history-row";
+        if (entry.id === conv.id) row.classList.add("current");
+
+        const open = document.createElement("button");
+        open.className = "history-open";
+        const title = document.createElement("span");
+        title.className = "history-title";
+        title.textContent = entry.title || t(lang, "historyUntitled");
+        const meta = document.createElement("span");
+        meta.className = "muted small";
+        meta.textContent = `${formatDate(entry.updated)} · ${entry.count}`;
+        open.append(title, meta);
+        open.addEventListener("click", () => openThread(entry.id));
+
+        const del = document.createElement("button");
+        del.className = "icon-btn";
+        del.title = t(lang, "historyDelete");
+        del.setAttribute("aria-label", t(lang, "historyDelete"));
+        del.textContent = "×";
+        del.addEventListener("click", async () => {
+            await deleteThread(entry.id);
+            if (entry.id === conv.id && !busy) {
+                conv = freshConv();
+                await browser.storage.session.set({ conversation: conv });
+                renderAll();
+            }
+            renderHistory();
+        });
+
+        row.append(open, del);
+        els.historyList.appendChild(row);
+    }
+};
+
+const exportConversation = () => {
+    if (!conv.messages.length) return addBubble({ role: "info", content: t(lang, "exportEmpty") });
+    const markdown = toMarkdown(conv, { you: t(lang, "exportYou"), assistant: "Quill" });
+    const slug = titleOf(conv).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([markdown], { type: "text/markdown" }));
+    link.download = `quill-${slug || "conversation"}-${new Date().toISOString().slice(0, 10)}.md`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+
 // Requests from the context menu (see background.js).
 const handlePending = async (req) => {
     if (!req || req.ts === lastPendingTs || Date.now() - req.ts > 60000) return;
@@ -294,23 +706,30 @@ const init = async () => {
         browser.storage.session.get(["conversation", "pendingRequest"]),
         browser.storage.local.get(["includePage"])
     ]);
-    if (conversation?.messages) conv = conversation;
+    if (conversation?.messages) conv = { ...freshConv(), ...conversation };
     els.include.checked = !!includePage;
 
     renderAll();
     await Promise.all([refreshProviders(), updatePage()]);
+    await refreshPrompts();
 
-    els.send.addEventListener("click", () => send(els.input.value, { fromInput: true }));
+    els.send.addEventListener("click", submit);
     els.input.addEventListener("keydown", (e) => {
+        if (slashKey(e)) return;
         if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
-            send(els.input.value, { fromInput: true });
+            submit();
         }
     });
-    els.input.addEventListener("input", autosize);
+    els.input.addEventListener("input", () => { autosize(); updateSlash(); });
+    els.input.addEventListener("blur", hideSlash);
+    initCropper();
 
-    els.include.addEventListener("change", () => browser.storage.local.set({ includePage: els.include.checked }));
-    els.actions.forEach(b => b.addEventListener("click", () => runAction(b.dataset.action)));
+    els.include.addEventListener("change", () => {
+        browser.storage.local.set({ includePage: els.include.checked });
+        updatePageSize();
+    });
+    document.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", () => runAction(b.dataset.action)));
     els.provider.addEventListener("change", () => setActiveProvider(els.provider.value));
 
     // permissions.request() must be called directly in the click handler.
@@ -318,6 +737,7 @@ const init = async () => {
         requestPageAccess().then((granted) => {
             if (!granted) return;
             els.notice.hidden = true;
+            updatePageSize();
             const again = retry;
             retry = null;
             again?.();
@@ -326,10 +746,28 @@ const init = async () => {
 
     $("new-chat").addEventListener("click", () => {
         if (busy) return;
-        conv = { messages: [], pageSent: "" };
+        conv = freshConv();
+        setPendingImage(null);
         saveConv();
         renderAll();
         els.input.focus();
+    });
+    $("add-prompt").addEventListener("click", () => {
+        browser.tabs.create({ url: browser.runtime.getURL("options/options.html#prompts") });
+    });
+    $("export-chat").addEventListener("click", exportConversation);
+    $("open-history").addEventListener("click", () => {
+        els.historySearch.value = "";
+        els.history.hidden = false;
+        renderHistory();
+        els.historySearch.focus();
+    });
+    $("history-close").addEventListener("click", closeHistory);
+    els.history.addEventListener("keydown", (e) => { if (e.key === "Escape") closeHistory(); });
+    let searchTimer;
+    els.historySearch.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(renderHistory, 150);
     });
     $("open-settings").addEventListener("click", () => browser.runtime.openOptionsPage());
 
@@ -347,6 +785,8 @@ const init = async () => {
         if (area === "local") {
             if (changes.language) location.reload();
             else if (changes.providers || changes.activeProvider) refreshProviders();
+            if (changes.customPrompts) refreshPrompts();
+            if (changes.historyIndex && !els.history.hidden) renderHistory();
         }
     });
 
