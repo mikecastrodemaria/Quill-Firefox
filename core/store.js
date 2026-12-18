@@ -66,6 +66,13 @@ export const loadThread = async (id) => {
     return data[key] || null;
 };
 
+// Screenshots are never written to the history: only a marker stays.
+export const withoutImages = (messages) => messages.map((m) => {
+    if (!m.images?.length) return m;
+    const { images, ...rest } = m;
+    return { ...rest, imageDropped: true };
+});
+
 export const saveThread = async (conv) => {
     if (!conv?.id || !conv.messages?.length) return;
     const thread = {
@@ -73,7 +80,7 @@ export const saveThread = async (conv) => {
         title: titleOf(conv),
         created: conv.created || Date.now(),
         updated: Date.now(),
-        messages: conv.messages,
+        messages: withoutImages(conv.messages),
         pageSent: conv.pageSent || ""
     };
     let index = (await loadIndex()).filter(e => e.id !== thread.id);
@@ -127,6 +134,7 @@ export const toMarkdown = (conv, { you = "You", assistant = "Quill" } = {}) => {
         if (m.role === "user") {
             lines.push(`## ${you}`, "", String(m.display ?? m.content));
             if (m.tag) lines.push("", `_${m.tag}_`);
+            if (m.images?.length || m.imageDropped) lines.push("", "_[screenshot]_");
         } else {
             lines.push(`## ${assistant}`, "", String(m.content));
         }

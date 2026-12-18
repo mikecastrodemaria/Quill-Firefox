@@ -24,8 +24,9 @@ When you send a message, Quill sends it directly from your browser to the provid
 - your message and the previous messages of the conversation;
 - your API key for that provider (as an authentication header);
 - **only when you turn on "Page" or use a quick action / context-menu entry**: the title, URL and text of the current page, or the text you selected.
+- **only when you click the screenshot button and then send a message**: an image of the visible part of the current tab, or of the area you selected in it. The browser takes the capture; nothing is injected into the page. Screenshots are never written to the conversation history.
 
-Pages are never read in the background. Site access is an optional permission that you grant on first use and can revoke at any time in `about:addons`.
+Pages are never read or captured in the background. Site access is an optional permission that you grant on first use and can revoke at any time in `about:addons`.
 
 Each provider's own privacy policy applies to the data it receives:
 

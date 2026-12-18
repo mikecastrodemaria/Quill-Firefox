@@ -57,6 +57,16 @@
 
     <footer class="composer">
         <div id="slash-menu" class="slash-menu" role="listbox" hidden></div>
+        <div id="attachment" class="attachment" hidden>
+            <img id="attachment-img" alt="">
+            <span class="small muted" data-i18n="attachmentReady">Screenshot attached</span>
+            <button id="attachment-remove" class="icon-btn" data-i18n-title="attachmentRemove" aria-label="Remove">
+                <svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+            </button>
+        </div>
+        <button id="capture" class="icon-btn capture-btn" data-i18n-title="capture" aria-label="Screenshot">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 8h3l2-3h6l2 3h3v11H4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+        </button>
         <textarea id="input" rows="2" data-i18n-placeholder="placeholder"></textarea>
         <button id="send" class="btn primary send-btn" data-i18n-title="send" aria-label="Send">
             <svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -73,6 +83,27 @@
         <input type="text" id="history-search" data-i18n-placeholder="historySearch" spellcheck="false">
         <div id="history-list" class="history-list"></div>
         <p class="muted small drawer-foot" data-i18n="historyLocal"></p>
+    </aside>
+
+    <aside id="cropper" class="drawer" hidden>
+        <div class="drawer-head">
+            <strong data-i18n="captureTitle">Screenshot</strong>
+            <button id="crop-close" class="icon-btn" data-i18n-title="close" aria-label="Close">
+                <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+            </button>
+        </div>
+        <p class="muted small crop-hint" data-i18n="captureHint"></p>
+        <div class="crop-scroll">
+            <div id="crop-stage" class="crop-stage">
+                <img id="crop-img" alt="" draggable="false">
+                <div id="crop-box" class="crop-box" hidden></div>
+            </div>
+        </div>
+        <div class="row crop-actions">
+            <button id="crop-attach" class="btn primary" data-i18n="captureAttach">Attach</button>
+            <button id="crop-cancel" class="btn" data-i18n="captureCancel">Cancel</button>
+        </div>
+        <p class="muted small drawer-foot" data-i18n="capturePrivacy"></p>
     </aside>
 
     <script type="module" src="sidebar.js"></script>
