@@ -65,11 +65,13 @@ Quill does not collect, store or transmit any data to its developers. API keys a
 
 ## 3. Version
 
-**Release notes (0.1.1)** — first public version (0.1.0 was only an upload test)
+**Release notes (0.2.0)**
 
 ```
-First release: AI chat in the sidebar with 4 providers, current-page context, quick actions and context menu.
+0.2.0: custom OpenAI-compatible endpoint (OpenRouter, Mistral, Groq, LM Studio...), your own prompts as buttons and /commands, optional local history with search and Markdown export, page screenshots for vision models, cleaner page text with a token estimate.
 ```
+
+Previous (0.1.1): first public version (0.1.0 was only an upload test), AI chat in the sidebar with 4 providers, current-page context, quick actions and context menu.
 
 **Notes to reviewer**
 
