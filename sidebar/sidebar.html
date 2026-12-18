@@ -12,6 +12,12 @@
         <img class="logo" src="../images/icon-32px.png" alt="">
         <strong class="brand">Quill</strong>
         <select id="provider" aria-label="Provider"></select>
+        <button id="open-history" class="icon-btn" data-i18n-title="history" aria-label="History">
+            <svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="export-chat" class="icon-btn" data-i18n-title="exportChat" aria-label="Export">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
         <button id="new-chat" class="icon-btn" data-i18n-title="newChat" aria-label="New conversation">
             <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
         </button>
@@ -42,17 +48,32 @@
             <button class="chip-btn" data-action="keypoints" data-i18n="actKeyPoints">Key points</button>
             <button class="chip-btn" data-action="translate" data-i18n="actTranslate">Translate</button>
             <button class="chip-btn" data-action="explain" data-i18n="actExplain">Explain selection</button>
+            <span id="custom-actions" class="custom-actions"></span>
+            <button id="add-prompt" class="chip-btn add-chip" data-i18n-title="addPrompt" aria-label="Add a prompt">+</button>
         </div>
     </section>
 
     <main id="messages" class="messages" aria-live="polite"></main>
 
     <footer class="composer">
+        <div id="slash-menu" class="slash-menu" role="listbox" hidden></div>
         <textarea id="input" rows="2" data-i18n-placeholder="placeholder"></textarea>
         <button id="send" class="btn primary send-btn" data-i18n-title="send" aria-label="Send">
             <svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
     </footer>
+
+    <aside id="history" class="drawer" hidden>
+        <div class="drawer-head">
+            <strong data-i18n="history">History</strong>
+            <button id="history-close" class="icon-btn" data-i18n-title="close" aria-label="Close">
+                <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+            </button>
+        </div>
+        <input type="text" id="history-search" data-i18n-placeholder="historySearch" spellcheck="false">
+        <div id="history-list" class="history-list"></div>
+        <p class="muted small drawer-foot" data-i18n="historyLocal"></p>
+    </aside>
 
     <script type="module" src="sidebar.js"></script>
 </body>
