@@ -150,7 +150,7 @@ Useful if the reviewer asks.
 | Asset | Size | Status |
 |---|---|---|
 | Add-on icon | 128×128 PNG | ✅ `images/icon-128px.png` (taken from the manifest) |
-| Screenshots | 1280×800 recommended (min 600×375), PNG/JPG | ⚠️ `screenshots/1-summarize.png`, `2-explain-selection.png`, `3-options.png` show the 0.1 interface: retake them for 0.2 |
+| Screenshots | 1280×800 recommended (min 600×375), PNG/JPG | ✅ `screenshots/1-summarize.png`, `2-screenshot.png`, `3-commands.png`, `4-history.png`, `5-options.png` (1280×800, 0.2 interface) |
 
 Screenshots can be added after submission from **Edit Product Page → Images**.
 
