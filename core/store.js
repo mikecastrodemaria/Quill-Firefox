@@ -43,9 +43,10 @@ export const fillTemplate = (prompt, { input = "", selection = "" } = {}) => {
 // ============ HISTORY ============
 // One storage key per conversation, plus a light index for the list.
 
+// Opt-in: nothing outlives the browser session unless the user asked for it.
 export const isHistoryOn = async () => {
     const { keepHistory } = await browser.storage.local.get(["keepHistory"]);
-    return keepHistory !== false;
+    return keepHistory === true;
 };
 
 export const titleOf = (conv) => {
