@@ -3,7 +3,7 @@
     "message": "Quill - barre latérale IA"
   },
   "extensionDescription": {
-    "message": "Discutez avec Claude, OpenAI, OVHcloud AI Endpoints ou Ollama dans une barre latérale, et interagissez avec la page consultée."
+    "message": "Discutez avec Claude, OpenAI, OVHcloud, Ollama ou toute API compatible OpenAI dans une barre latérale, et interrogez la page lue."
   },
   "actionTitle": {
     "message": "Ouvrir Quill"
