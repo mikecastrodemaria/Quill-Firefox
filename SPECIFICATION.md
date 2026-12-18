@@ -96,7 +96,7 @@ Priorities: **P0** = v0.1 (MVP), **P1** = v0.2–v0.5, **P2** = v1.0+.
 | F-16 | "Stop" button to cancel a running generation | P1 |
 | F-17 | Streaming answers | P1 |
 | F-18 | "Regenerate" on the last answer | P1 |
-| F-19 | Conversation history (list, resume, delete, Markdown export) | P2 |
+| F-19 | Conversation history (list, resume, delete, Markdown export). Done: local only, searchable, optional | P2 |
 
 ### 4.3 Providers / endpoints
 
@@ -133,7 +133,7 @@ Priorities: **P0** = v0.1 (MVP), **P1** = v0.2–v0.5, **P2** = v1.0+.
 |---|---|---|
 | F-50 | Buttons: Summarize page, Key points, Translate, Explain selection | P0 |
 | F-51 | Context menu: "Quill: summarize this page", "Quill: explain the selection", "Quill: translate the selection" | P0 |
-| F-52 | Custom actions (name + prompt), as in Quill for Thunderbird | P1 |
+| F-52 | Custom actions (name + prompt), as in Quill for Thunderbird. Done: buttons and `/commands` | P1 |
 | F-53 | Insert the answer into the page's focused input | P2 |
 
 ### 4.6 Options

@@ -29,3 +29,9 @@ section > p { margin: 0 0 8px; }
 .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .p-status.ok { color: var(--ok); }
 .p-status.err { color: var(--danger); }
+
+.prompt { display: flex; flex-direction: column; gap: 8px; }
+.prompt .q-trigger { flex: 0 1 150px; }
+.prompt textarea { resize: vertical; line-height: 1.4; }
+.slash { font-weight: 600; }
+.history-row { margin-top: 10px; }

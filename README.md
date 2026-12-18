@@ -13,11 +13,12 @@ Full specification: [SPECIFICATION.md](SPECIFICATION.md). Chromium version: [Qui
 ## v0.1 features
 
 - Sidebar toggled from the Quill toolbar button or `Alt+Shift+Q`
-- Multi-turn chat, Markdown rendering, Copy button, conversation kept for the browser session
+- Multi-turn chat, Markdown rendering, Copy button, local conversation history with search and Markdown export (can be turned off)
 - Providers: **Anthropic (Claude)**, **OpenAI**, **OVHcloud AI Endpoints**, **Ollama** (local), plus any **custom OpenAI-compatible endpoint** (OpenRouter, Mistral, Groq, LM Studio, vLLM...), switchable from the sidebar header
 - "Current page" card (favicon, title, URL) following the active tab
 - **Page** toggle: attaches the page title, URL and text to your message (once per page)
 - Quick actions: Summarize, Key points, Translate, Explain selection
+- Your own prompts: each one is a button and a `/command` (type `/` in the message box), with `{{selection}}` and `{{input}}` variables
 - Right click: "Quill: summarize this page", "explain / translate the selection"
 - Options page: API keys, endpoint URLs, live model lists, connection test, FR/EN interface, limits
 
