@@ -50,8 +50,15 @@ const strings = {
         optSaved: "Saved",
         optOllamaHint: "Ollama must allow the extension: set OLLAMA_ORIGINS=moz-extension://* and restart Ollama.",
         optKeyOptional: "Optional: without a key, OVHcloud's anonymous tier is rate limited.",
+        optCustomUrlHint: "Base URL of any OpenAI-compatible API, usually ending in /v1 (OpenRouter, Mistral, Groq, LM Studio, vLLM...). Your browser asks for access to that host only.",
+        optCustomKeyHint: "Optional for local servers. Sent only to the endpoint above.",
+        optModelPlaceholder: "Model ID",
+        optTestOkPlain: "Connection OK",
         // Errors
         errorPrefix: "Error:",
+        errNoUrl: "No endpoint URL for {p}. Add one in the settings.",
+        errNoModel: "No model chosen for {p}. Pick one in the settings.",
+        errNetworkCustom: "Can't reach the custom endpoint. Check the URL, and use \"Test connection\" in the settings to grant access to that host.",
         errAuth: "{p} rejected the API key. Check it in the settings.",
         errNoKey: "No API key for {p}. Add one in the settings.",
         errRate: "{p} rate limit reached. Wait a moment and try again.",
@@ -109,7 +116,14 @@ const strings = {
         optSaved: "Enregistré",
         optOllamaHint: "Ollama doit autoriser l'extension : définissez OLLAMA_ORIGINS=moz-extension://* puis redémarrez Ollama.",
         optKeyOptional: "Facultatif : sans clé, l'offre anonyme OVHcloud est limitée en débit.",
+        optCustomUrlHint: "URL de base d'une API compatible OpenAI, en général terminée par /v1 (OpenRouter, Mistral, Groq, LM Studio, vLLM...). Votre navigateur demande l'accès à cet hôte uniquement.",
+        optCustomKeyHint: "Facultative pour un serveur local. Envoyée uniquement à l'endpoint ci-dessus.",
+        optModelPlaceholder: "Identifiant du modèle",
+        optTestOkPlain: "Connexion OK",
         errorPrefix: "Erreur :",
+        errNoUrl: "Aucune URL d'endpoint pour {p}. Ajoutez-en une dans les options.",
+        errNoModel: "Aucun modèle choisi pour {p}. Choisissez-en un dans les options.",
+        errNetworkCustom: "Impossible de joindre l'endpoint personnalisé. Vérifiez l'URL, puis utilisez « Tester la connexion » dans les options pour autoriser cet hôte.",
         errAuth: "{p} a refusé la clé API. Vérifiez-la dans les options.",
         errNoKey: "Aucune clé API pour {p}. Ajoutez-en une dans les options.",
         errRate: "Limite de débit {p} atteinte. Patientez un instant puis réessayez.",
@@ -155,10 +169,11 @@ export const applyI18n = (lang, root = document) => {
 export const formatError = (lang, error, label) => {
     const p = label || error.provider || "API";
     const keys = { auth: "errAuth", nokey: "errNoKey", rate: "errRate", network: "errNetwork",
-        timeout: "errTimeout", empty: "errEmpty", http: "errHttp" };
+        timeout: "errTimeout", empty: "errEmpty", http: "errHttp", nourl: "errNoUrl", nomodel: "errNoModel" };
     let key = keys[error.kind];
     if (!key) return `${t(lang, "errorPrefix")} ${error.message}`;
     if (error.kind === "network" && error.provider === "ollama") key = "errNetworkOllama";
+    if (error.kind === "network" && error.provider === "custom") key = "errNetworkCustom";
     if (error.kind === "rate" && error.provider === "ovh" && !error.hasKey) key = "errRateAnon";
     let text = t(lang, key, { p, s: error.status });
     if (error.kind === "http" && error.message) text += ` ${error.message}`;

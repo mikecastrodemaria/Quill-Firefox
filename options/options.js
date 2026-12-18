@@ -22,8 +22,11 @@ const ensureHostAccess = (id) => {
     const url = state.providers[id].url;
     if (!PROVIDERS[id].hasUrl || !url || isCovered(url)) return Promise.resolve(true);
     try {
-        return browser.permissions.request({ origins: [`${new URL(url).origin}/*`] });
-    } catch { return Promise.resolve(true); }
+        // Match patterns take no port: one grant covers the host on any port.
+        const { protocol, hostname } = new URL(url);
+        if (!/^https?:$/.test(protocol)) return Promise.resolve(false);
+        return browser.permissions.request({ origins: [`${protocol}//${hostname}/*`] }).catch(() => false);
+    } catch { return Promise.resolve(false); }
 };
 
 let savedTimer;
@@ -85,6 +88,7 @@ const renderProvider = (id) => {
     enabled.checked = !!cfg.enabled;
     node.classList.toggle("on", enabled.checked);
     enabled.addEventListener("change", async () => {
+        if (enabled.checked) ensureHostAccess(id);
         cfg.enabled = enabled.checked;
         node.classList.toggle("on", cfg.enabled);
         await saveProviders();
@@ -97,10 +101,11 @@ const renderProvider = (id) => {
         const key = q(".p-key");
         key.value = cfg.apiKey || "";
         key.placeholder = def.keyPlaceholder || "";
-        q(".p-key-link").href = def.keyUrl;
+        if (def.keyUrl) q(".p-key-link").href = def.keyUrl;
+        else q(".p-key-field label").textContent = t(lang, "optApiKey");
         key.addEventListener("change", () => { cfg.apiKey = key.value.trim(); saveProviders(); });
         if (def.keyOptional) {
-            q(".p-key-hint").textContent = t(lang, "optKeyOptional");
+            q(".p-key-hint").textContent = t(lang, id === "custom" ? "optCustomKeyHint" : "optKeyOptional");
             q(".p-key-hint").hidden = false;
         }
     }
@@ -108,10 +113,16 @@ const renderProvider = (id) => {
     if (def.hasUrl) {
         const url = q(".p-url");
         url.value = cfg.url || def.defaultUrl;
-        url.placeholder = def.defaultUrl;
-        url.addEventListener("change", () => { cfg.url = url.value.trim() || def.defaultUrl; url.value = cfg.url; saveProviders(); });
-        if (id === "ollama") {
-            q(".p-url-hint").textContent = t(lang, "optOllamaHint");
+        url.placeholder = def.urlPlaceholder || def.defaultUrl;
+        url.addEventListener("change", () => {
+            cfg.url = url.value.trim() || def.defaultUrl;
+            url.value = cfg.url;
+            ensureHostAccess(id);
+            saveProviders();
+        });
+        const hint = { ollama: "optOllamaHint", custom: "optCustomUrlHint" }[id];
+        if (hint) {
+            q(".p-url-hint").textContent = t(lang, hint);
             q(".p-url-hint").hidden = false;
         }
     } else {
@@ -119,8 +130,36 @@ const renderProvider = (id) => {
     }
 
     const model = q(".p-model");
-    fillModels(model, def.models, cfg.model);
-    model.addEventListener("change", () => { cfg.model = model.value; saveProviders(); });
+    let showModels;
+    if (def.freeModel) {
+        // Free text with suggestions: the server's list may be missing or incomplete.
+        const input = q(".p-model-input");
+        const list = q(".p-model-list");
+        list.id = `models-${id}`;
+        input.setAttribute("list", list.id);
+        input.placeholder = t(lang, "optModelPlaceholder");
+        input.value = cfg.model || "";
+        input.hidden = false;
+        model.hidden = true;
+        input.addEventListener("change", () => { cfg.model = input.value.trim(); saveProviders(); });
+        showModels = (models) => {
+            list.textContent = "";
+            for (const m of models) {
+                const opt = document.createElement("option");
+                opt.value = m.id;
+                list.appendChild(opt);
+            }
+            if (!cfg.model && models.length) {
+                cfg.model = models[0].id;
+                input.value = cfg.model;
+                saveProviders();
+            }
+        };
+    } else {
+        fillModels(model, def.models, cfg.model);
+        model.addEventListener("change", () => { cfg.model = model.value; saveProviders(); });
+        showModels = (models) => fillModels(model, models, cfg.model);
+    }
 
     const status = q(".p-status");
     const setStatus = (text, kind = "") => { status.textContent = text; status.className = `p-status small ${kind}`; };
@@ -136,7 +175,7 @@ const renderProvider = (id) => {
         setStatus("…");
         access.then(() => fetchProviderModels(id, configFor(id)))
             .then((models) => {
-                fillModels(model, models, cfg.model);
+                showModels(models);
                 setStatus(`${models.length} ✓`, "ok");
             })
             .catch(fail)
@@ -150,8 +189,8 @@ const renderProvider = (id) => {
         setStatus("…");
         access.then(() => testProvider(id, configFor(id)))
             .then((models) => {
-                if (models.length) fillModels(model, models, cfg.model);
-                setStatus(t(lang, "optTestOk", { n: models.length }), "ok");
+                if (models.length) showModels(models);
+                setStatus(models.length ? t(lang, "optTestOk", { n: models.length }) : t(lang, "optTestOkPlain"), "ok");
             })
             .catch(fail)
             .finally(() => { testBtn.disabled = false; });
