@@ -33,7 +33,7 @@ quill-ai-sidebar
 Chat with Claude, OpenAI, OVHcloud, Ollama or any OpenAI-compatible API in the sidebar, and talk with the page you are reading: summarize, explain, translate, screenshot. Your own key, no middleman.
 ```
 
-**Description**
+**Description** — typed by hand in the dashboard: it does not come from the package
 
 ```
 Quill brings an AI assistant to the Firefox sidebar, next to the page you are reading. You bring your own API key, and nothing goes through a Quill server.
@@ -59,6 +59,34 @@ PRIVATE BY DESIGN
 • Pages are read or captured only when you ask.
 
 Interface in English and French. Sister project of Quill for Thunderbird and Quill for Chrome.
+```
+
+**Description (French)** — select "French – fr" in the language menu, then paste:
+
+```
+Quill installe un assistant IA dans la barre latérale de Firefox, à côté de la page que vous lisez. Vous utilisez votre propre clé API, et rien ne passe par un serveur Quill.
+
+DISCUTEZ AVEC LE FOURNISSEUR DE VOTRE CHOIX
+• Anthropic (Claude), OpenAI, OVHcloud AI Endpoints (hébergement en Europe, offre anonyme gratuite) ou Ollama (100 % local).
+• Tout endpoint compatible OpenAI : OpenRouter, Mistral, Groq, DeepSeek, LM Studio, vLLM... Saisissez son URL, Quill demande l'accès à cet hôte uniquement.
+
+INTERROGEZ LA PAGE
+• Activez « Page » pour poser des questions sur la page courante. Menus, pieds de page, barres latérales et bandeaux cookies sont écartés, et vous voyez la taille estimée en tokens avant l'envoi.
+• Actions en un clic : Résumer, Points clés, Traduire, Expliquer la sélection.
+• Menu du clic droit : résumer la page, expliquer ou traduire le texte sélectionné.
+• Bouton capture d'écran : joignez ce que vous voyez, ou une seule zone, pour les modèles capables de lire les images.
+
+ADAPTEZ-LE À VOTRE USAGE
+• Écrivez vos propres prompts : chacun devient un bouton et une /commande dans la zone de saisie.
+• Historique optionnel, désactivé par défaut : rouvrez, recherchez et supprimez vos conversations.
+• Exportez n'importe quelle conversation en Markdown.
+
+CONFIDENTIEL PAR CONCEPTION
+• Les requêtes partent directement de votre navigateur vers le fournisseur choisi : pas de serveur Quill, pas de compte, pas de pistage.
+• Clés API, prompts et historique restent dans votre navigateur. Les captures d'écran ne sont jamais écrites dans l'historique.
+• Les pages ne sont lues ou capturées que lorsque vous le demandez.
+
+Interface en français et en anglais. Projet frère de Quill pour Thunderbird et de Quill pour Chrome.
 ```
 
 | Field | Value |
