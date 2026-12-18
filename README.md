@@ -10,7 +10,7 @@ Full specification: [SPECIFICATION.md](SPECIFICATION.md). Chromium version: [Qui
 |---|---|
 | ![Explain the selected text](screenshots/2-explain-selection.png) | ![Options page](screenshots/3-options.png) |
 
-## v0.1 features
+## Features (v0.2)
 
 - Sidebar toggled from the Quill toolbar button or `Alt+Shift+Q`
 - Multi-turn chat, Markdown rendering, Copy button, Markdown export, optional local conversation history with search (off by default)
