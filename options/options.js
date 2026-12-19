@@ -4,6 +4,8 @@ import '../core/compat.js';
 import { fetchProviderModels, testProvider } from '../core/API.js';
 import { PROVIDERS, PROVIDER_IDS, loadProviderState, setActiveProvider } from '../core/providers.js';
 import { getLanguage, t, applyI18n, formatError, LANGUAGES } from '../core/i18n.js';
+import { newId, loadPrompts, savePrompts, normalizeTrigger, RESERVED_TRIGGERS,
+    isHistoryOn, loadIndex, clearHistory } from '../core/store.js';
 
 const $ = (id) => document.getElementById(id);
 let lang = "en";
@@ -22,8 +24,11 @@ const ensureHostAccess = (id) => {
     const url = state.providers[id].url;
     if (!PROVIDERS[id].hasUrl || !url || isCovered(url)) return Promise.resolve(true);
     try {
-        return browser.permissions.request({ origins: [`${new URL(url).origin}/*`] });
-    } catch { return Promise.resolve(true); }
+        // Match patterns take no port: one grant covers the host on any port.
+        const { protocol, hostname } = new URL(url);
+        if (!/^https?:$/.test(protocol)) return Promise.resolve(false);
+        return browser.permissions.request({ origins: [`${protocol}//${hostname}/*`] }).catch(() => false);
+    } catch { return Promise.resolve(false); }
 };
 
 let savedTimer;
@@ -85,6 +90,7 @@ const renderProvider = (id) => {
     enabled.checked = !!cfg.enabled;
     node.classList.toggle("on", enabled.checked);
     enabled.addEventListener("change", async () => {
+        if (enabled.checked) ensureHostAccess(id);
         cfg.enabled = enabled.checked;
         node.classList.toggle("on", cfg.enabled);
         await saveProviders();
@@ -97,10 +103,11 @@ const renderProvider = (id) => {
         const key = q(".p-key");
         key.value = cfg.apiKey || "";
         key.placeholder = def.keyPlaceholder || "";
-        q(".p-key-link").href = def.keyUrl;
+        if (def.keyUrl) q(".p-key-link").href = def.keyUrl;
+        else q(".p-key-field label").textContent = t(lang, "optApiKey");
         key.addEventListener("change", () => { cfg.apiKey = key.value.trim(); saveProviders(); });
         if (def.keyOptional) {
-            q(".p-key-hint").textContent = t(lang, "optKeyOptional");
+            q(".p-key-hint").textContent = t(lang, id === "custom" ? "optCustomKeyHint" : "optKeyOptional");
             q(".p-key-hint").hidden = false;
         }
     }
@@ -108,10 +115,16 @@ const renderProvider = (id) => {
     if (def.hasUrl) {
         const url = q(".p-url");
         url.value = cfg.url || def.defaultUrl;
-        url.placeholder = def.defaultUrl;
-        url.addEventListener("change", () => { cfg.url = url.value.trim() || def.defaultUrl; url.value = cfg.url; saveProviders(); });
-        if (id === "ollama") {
-            q(".p-url-hint").textContent = t(lang, "optOllamaHint");
+        url.placeholder = def.urlPlaceholder || def.defaultUrl;
+        url.addEventListener("change", () => {
+            cfg.url = url.value.trim() || def.defaultUrl;
+            url.value = cfg.url;
+            ensureHostAccess(id);
+            saveProviders();
+        });
+        const hint = { ollama: "optOllamaHint", custom: "optCustomUrlHint" }[id];
+        if (hint) {
+            q(".p-url-hint").textContent = t(lang, hint);
             q(".p-url-hint").hidden = false;
         }
     } else {
@@ -119,8 +132,36 @@ const renderProvider = (id) => {
     }
 
     const model = q(".p-model");
-    fillModels(model, def.models, cfg.model);
-    model.addEventListener("change", () => { cfg.model = model.value; saveProviders(); });
+    let showModels;
+    if (def.freeModel) {
+        // Free text with suggestions: the server's list may be missing or incomplete.
+        const input = q(".p-model-input");
+        const list = q(".p-model-list");
+        list.id = `models-${id}`;
+        input.setAttribute("list", list.id);
+        input.placeholder = t(lang, "optModelPlaceholder");
+        input.value = cfg.model || "";
+        input.hidden = false;
+        model.hidden = true;
+        input.addEventListener("change", () => { cfg.model = input.value.trim(); saveProviders(); });
+        showModels = (models) => {
+            list.textContent = "";
+            for (const m of models) {
+                const opt = document.createElement("option");
+                opt.value = m.id;
+                list.appendChild(opt);
+            }
+            if (!cfg.model && models.length) {
+                cfg.model = models[0].id;
+                input.value = cfg.model;
+                saveProviders();
+            }
+        };
+    } else {
+        fillModels(model, def.models, cfg.model);
+        model.addEventListener("change", () => { cfg.model = model.value; saveProviders(); });
+        showModels = (models) => fillModels(model, models, cfg.model);
+    }
 
     const status = q(".p-status");
     const setStatus = (text, kind = "") => { status.textContent = text; status.className = `p-status small ${kind}`; };
@@ -136,7 +177,7 @@ const renderProvider = (id) => {
         setStatus("…");
         access.then(() => fetchProviderModels(id, configFor(id)))
             .then((models) => {
-                fillModels(model, models, cfg.model);
+                showModels(models);
                 setStatus(`${models.length} ✓`, "ok");
             })
             .catch(fail)
@@ -150,14 +191,98 @@ const renderProvider = (id) => {
         setStatus("…");
         access.then(() => testProvider(id, configFor(id)))
             .then((models) => {
-                if (models.length) fillModels(model, models, cfg.model);
-                setStatus(t(lang, "optTestOk", { n: models.length }), "ok");
+                if (models.length) showModels(models);
+                setStatus(models.length ? t(lang, "optTestOk", { n: models.length }) : t(lang, "optTestOkPlain"), "ok");
             })
             .catch(fail)
             .finally(() => { testBtn.disabled = false; });
     });
 
     return node;
+};
+
+// ---------- Custom prompts ----------
+
+let prompts = [];
+
+const persistPrompts = async () => { await savePrompts(prompts); flashSaved(); };
+
+// A command name must be unique and must not shadow a built-in action.
+const uniqueTrigger = (wanted, self) => {
+    const base = normalizeTrigger(wanted);
+    if (!base) return "";
+    const taken = new Set([...RESERVED_TRIGGERS, ...prompts.filter(p => p !== self).map(p => p.trigger)]);
+    let name = base;
+    for (let n = 2; taken.has(name); n++) name = `${base}-${n}`;
+    return name;
+};
+
+const renderPrompt = (p) => {
+    const node = $("prompt-tpl").content.firstElementChild.cloneNode(true);
+    applyI18n(lang, node);
+    const q = (sel) => node.querySelector(sel);
+
+    const trigger = q(".q-trigger");
+    trigger.value = p.trigger || "";
+    trigger.addEventListener("change", () => {
+        p.trigger = uniqueTrigger(trigger.value, p);
+        trigger.value = p.trigger;
+        persistPrompts();
+    });
+
+    const label = q(".q-label");
+    label.value = p.label || "";
+    label.addEventListener("change", () => {
+        p.label = label.value.trim();
+        if (!p.trigger && p.label) { p.trigger = uniqueTrigger(p.label, p); trigger.value = p.trigger; }
+        persistPrompts();
+    });
+
+    const text = q(".q-prompt");
+    text.value = p.prompt || "";
+    text.addEventListener("change", () => { p.prompt = text.value; persistPrompts(); });
+
+    const page = q(".q-page");
+    page.checked = !!p.usePage;
+    page.addEventListener("change", () => { p.usePage = page.checked; persistPrompts(); });
+
+    q(".q-delete").addEventListener("click", () => {
+        prompts = prompts.filter(x => x !== p);
+        node.remove();
+        persistPrompts();
+    });
+    return node;
+};
+
+const initPrompts = async () => {
+    prompts = await loadPrompts();
+    const list = $("prompt-list");
+    prompts.forEach(p => list.appendChild(renderPrompt(p)));
+    $("prompt-add").addEventListener("click", () => {
+        const p = { id: newId(), trigger: "", label: "", prompt: "", usePage: false };
+        prompts.push(p);
+        const node = renderPrompt(p);
+        list.appendChild(node);
+        node.querySelector(".q-label").focus();
+    });
+    if (location.hash === "#prompts") $("prompts").scrollIntoView();
+};
+
+// ---------- History ----------
+
+const initHistory = async () => {
+    const keep = $("keep-history");
+    keep.checked = await isHistoryOn();
+    keep.addEventListener("change", async () => {
+        await browser.storage.local.set({ keepHistory: keep.checked });
+        flashSaved();
+    });
+    const showCount = async () => {
+        $("history-count").textContent = t(lang, "optHistoryCount", { n: (await loadIndex()).length });
+    };
+    $("history-clear").addEventListener("click", async () => { await clearHistory(); await showCount(); flashSaved(); });
+    browser.storage.onChanged.addListener((changes, area) => { if (area === "local" && changes.historyIndex) showCount(); });
+    await showCount();
 };
 
 const init = async () => {
@@ -206,6 +331,7 @@ const init = async () => {
     const container = $("providers");
     PROVIDER_IDS.forEach(id => container.appendChild(renderProvider(id)));
     renderActive();
+    await Promise.all([initPrompts(), initHistory()]);
 
     // Keep in sync when the side panel switches provider.
     browser.storage.onChanged.addListener((changes, area) => {

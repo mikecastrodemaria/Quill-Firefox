@@ -14,16 +14,19 @@ Quill is a browser add-on published by Supersonique Studio SARL. It has no serve
 
 - **Settings** (enabled providers, API keys, endpoint URLs, models, language, limits) are stored locally with the browser's `storage.local` API. They never leave your device except as described below.
 - **The current conversation** is kept in `storage.session` and is deleted when the browser closes.
+- **Conversation history** is off by default. If you turn it on, conversations are kept in `storage.local`, on your device only, so you can reopen them after a restart. They hold what the conversation contained, including the text of any page you attached, and are never uploaded. You can delete a conversation from the history list, delete everything in the settings, or turn history off again. At most 50 conversations are kept; the oldest ones are removed first.
+- **Custom prompts** you write are stored locally with the settings.
 
 ## Data sent to the AI provider you choose
 
-When you send a message, Quill sends it directly from your browser to the provider you configured: Anthropic, OpenAI, OVHcloud AI Endpoints, or your own Ollama server. The request contains:
+When you send a message, Quill sends it directly from your browser to the provider you configured: Anthropic, OpenAI, OVHcloud AI Endpoints, your own Ollama server, or a custom OpenAI-compatible endpoint whose URL you entered yourself. The request contains:
 
 - your message and the previous messages of the conversation;
 - your API key for that provider (as an authentication header);
 - **only when you turn on "Page" or use a quick action / context-menu entry**: the title, URL and text of the current page, or the text you selected.
+- **only when you click the screenshot button and then send a message**: an image of the visible part of the current tab, or of the area you selected in it. The browser takes the capture; nothing is injected into the page. Screenshots are never written to the conversation history.
 
-Pages are never read in the background. Site access is an optional permission that you grant on first use and can revoke at any time in `about:addons`.
+Pages are never read or captured in the background. While "Page" is on, Quill reads the current page on your device to show its estimated size in tokens; that text leaves your browser only when you send a message. Site access is an optional permission that you grant on first use and can revoke at any time in `about:addons`.
 
 Each provider's own privacy policy applies to the data it receives:
 
@@ -31,6 +34,7 @@ Each provider's own privacy policy applies to the data it receives:
 - OpenAI: <https://openai.com/policies/privacy-policy>
 - OVHcloud: <https://www.ovhcloud.com/en/terms-and-conditions/privacy-policy/>
 - Ollama runs on your own machine or server.
+- Custom endpoint: the policy of the service behind the URL you entered applies. Quill asks Firefox for access to that single host, and you can revoke it at any time.
 
 ## Your control
 
