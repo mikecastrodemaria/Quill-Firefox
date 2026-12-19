@@ -6,18 +6,22 @@ Full specification: [SPECIFICATION.md](SPECIFICATION.md). Chromium version: [Qui
 
 ![Quill summarizing the current page in the sidebar](screenshots/1-summarize.png)
 
-| Explain a selection | Settings |
+| | |
 |---|---|
-| ![Explain the selected text](screenshots/2-explain-selection.png) | ![Options page](screenshots/3-options.png) |
+| ![Ask a vision model about a screenshot](screenshots/2-screenshot.png) | ![Slash commands and custom prompts](screenshots/3-commands.png) |
+| ![Local conversation history](screenshots/4-history.png) | ![Custom provider and custom prompts in the options](screenshots/5-options.png) |
 
-## v0.1 features
+## Features (v0.2)
 
 - Sidebar toggled from the Quill toolbar button or `Alt+Shift+Q`
-- Multi-turn chat, Markdown rendering, Copy button, conversation kept for the browser session
-- Providers: **Anthropic (Claude)**, **OpenAI**, **OVHcloud AI Endpoints**, **Ollama** (local), switchable from the sidebar header
+- Multi-turn chat, Markdown rendering, Copy button, Markdown export, optional local conversation history with search (off by default)
+- Providers: **Anthropic (Claude)**, **OpenAI**, **OVHcloud AI Endpoints**, **Ollama** (local), plus any **custom OpenAI-compatible endpoint** (OpenRouter, Mistral, Groq, LM Studio, vLLM...), switchable from the sidebar header
 - "Current page" card (favicon, title, URL) following the active tab
-- **Page** toggle: attaches the page title, URL and text to your message (once per page)
+- **Page** toggle: attaches the page title, URL and text to your message (once per page), and shows its estimated size in tokens before you send
+- Page text is cleaned first: menus, footers, sidebars, cookie banners and hidden elements are left out; headings and lists are kept as light Markdown
 - Quick actions: Summarize, Key points, Translate, Explain selection
+- **Screenshot** button: attaches the visible part of the page, or an area you drag over it, for vision-capable models (Claude, GPT-4o, Ollama vision models...)
+- Your own prompts: each one is a button and a `/command` (type `/` in the message box), with `{{selection}}` and `{{input}}` variables
 - Right click: "Quill: summarize this page", "explain / translate the selection"
 - Options page: API keys, endpoint URLs, live model lists, connection test, FR/EN interface, limits
 

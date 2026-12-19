@@ -96,7 +96,7 @@ Priorities: **P0** = v0.1 (MVP), **P1** = v0.2–v0.5, **P2** = v1.0+.
 | F-16 | "Stop" button to cancel a running generation | P1 |
 | F-17 | Streaming answers | P1 |
 | F-18 | "Regenerate" on the last answer | P1 |
-| F-19 | Conversation history (list, resume, delete, Markdown export) | P2 |
+| F-19 | Conversation history (list, resume, delete, Markdown export). Done: local only, searchable, opt-in | P2 |
 
 ### 4.3 Providers / endpoints
 
@@ -106,7 +106,7 @@ Priorities: **P0** = v0.1 (MVP), **P1** = v0.2–v0.5, **P2** = v1.0+.
 | F-21 | Several providers can be enabled; the active one is picked in the sidebar | P0 |
 | F-22 | Per provider: API key, URL (OVH/Ollama), model; live model list | P0 |
 | F-23 | "Test connection" button | P0 |
-| F-24 | Generic "OpenAI-compatible" endpoint (LM Studio, vLLM, Mistral, Groq, OpenRouter…) with a free URL | P1 |
+| F-24 | Generic "OpenAI-compatible" endpoint (LM Studio, vLLM, Mistral, Groq, OpenRouter…) with a free URL (done: `custom` provider, host access requested on demand) | P1 |
 | F-25 | Customizable system prompt | P1 |
 | F-26 | Import settings from Quill for Thunderbird (JSON export/import) | P2 |
 
@@ -123,8 +123,8 @@ Priorities: **P0** = v0.1 (MVP), **P1** = v0.2–v0.5, **P2** = v1.0+.
 | F-36 | Site access requested **on demand** (optional permission), not at install | P0 |
 | F-37 | Page content sent once per page change (not repeated with every message) | P0 |
 | F-38 | Read PDFs opened in Firefox and YouTube transcripts | P2 |
-| F-39 | Readability-style extraction (better main-content detection) | P1 |
-| F-40 | Tab screenshot sent to vision models | P2 |
+| F-39 | Readability-style extraction (better main-content detection). Done without a library: noise and hidden elements skipped, light Markdown, token estimate | P1 |
+| F-40 | Tab screenshot sent to vision models. Done: visible area or cropped region, on click only, not kept in history | P2 |
 | F-41 | Multi-tab interaction ("compare this tab with that one") | P2 |
 
 ### 4.5 Quick actions
@@ -133,7 +133,7 @@ Priorities: **P0** = v0.1 (MVP), **P1** = v0.2–v0.5, **P2** = v1.0+.
 |---|---|---|
 | F-50 | Buttons: Summarize page, Key points, Translate, Explain selection | P0 |
 | F-51 | Context menu: "Quill: summarize this page", "Quill: explain the selection", "Quill: translate the selection" | P0 |
-| F-52 | Custom actions (name + prompt), as in Quill for Thunderbird | P1 |
+| F-52 | Custom actions (name + prompt), as in Quill for Thunderbird. Done: buttons and `/commands` | P1 |
 | F-53 | Insert the answer into the page's focused input | P2 |
 
 ### 4.6 Options
