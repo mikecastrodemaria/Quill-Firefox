@@ -11,7 +11,7 @@ export const newId = () => `${Date.now().toString(36)}${Math.random().toString(3
 // Template variables: {{selection}} (text selected in the page) and {{input}}
 // (whatever is typed after the /command).
 
-export const RESERVED_TRIGGERS = ["summarize", "keypoints", "translate", "explain"];
+export const RESERVED_TRIGGERS = ["summarize", "keypoints", "translate", "explain", "images"];
 
 export const normalizeTrigger = (value) => String(value || "").toLowerCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
