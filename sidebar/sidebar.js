@@ -10,6 +10,7 @@ import { newId, loadPrompts, usablePrompts, needsSelection, fillTemplate, isHist
     loadThread, saveThread, deleteThread, searchThreads, toMarkdown, withoutImages } from '../core/store.js';
 import { captureTab, toAttachment, imageUrl } from '../core/capture.js';
 import { listPageImages, missingAccess, loadImages } from '../core/images.js';
+import { groupOf, groupTabs, MAX_PAGES, tabBlock, listWindowTabs, readTabs } from '../core/tabs.js';
 
 const DEFAULT_PAGE_CHARS = 20000;
 const $ = (id) => document.getElementById(id);
@@ -38,7 +39,12 @@ const els = {
     cropper: $("cropper"),
     cropStage: $("crop-stage"),
     cropImg: $("crop-img"),
-    cropBox: $("crop-box")
+    cropBox: $("crop-box"),
+    pagesBtn: $("pages-btn"),
+    pages: $("pages"),
+    pagesList: $("pages-list"),
+    pagesTotal: $("pages-total"),
+    pagesAccess: $("pages-access")
 };
 
 let lang = "en";
@@ -52,6 +58,7 @@ let lastPendingTs = 0;
 // id/created identify the conversation in the local history.
 const freshConv = () => ({ id: newId(), created: Date.now(), messages: [], pageSent: "" });
 let conv = freshConv();
+let picked = [];           // ids of the tabs chosen in "Pages"; empty = just the current page
 let prompts = [];          // usable custom prompts
 let slashItems = [];       // commands currently listed in the / menu
 let slashIndex = 0;
@@ -172,6 +179,7 @@ const setBusy = (value) => {
     busy = value;
     els.send.disabled = value;
     els.capture.disabled = value;
+    els.pagesBtn.disabled = value;
     refreshActions();
 };
 
@@ -226,7 +234,18 @@ let sizeTimer;
 const updatePageSize = async () => {
     const run = ++sizeRun;
     const hide = () => { if (run === sizeRun) els.pageSize.hidden = true; };
-    if (!els.include.checked || isRestricted(currentTab?.url)) return hide();
+    if (!els.include.checked) return hide();
+    if (picked.length) {
+        const tabs = await pickedTabs();
+        const { pages, denied } = tabs.length ? await readTabs(tabs, await maxPageChars()) : { pages: [], denied: 0 };
+        if (run !== sizeRun) return;
+        if (!pages.length || denied) return hide();
+        els.pageSize.textContent = t(lang, "pageSize", { n: formatTokens(pagesTokens(pages)) });
+        els.pageSize.title = t(lang, "pagesSizeTitle", { n: pages.length });
+        els.pageSize.hidden = false;
+        return;
+    }
+    if (isRestricted(currentTab?.url)) return hide();
     let page;
     try {
         page = await readPage(currentTab, await maxPageChars());
@@ -242,6 +261,108 @@ const updatePageSize = async () => {
 const schedulePageSize = () => {
     clearTimeout(sizeTimer);
     sizeTimer = setTimeout(updatePageSize, 300);
+};
+
+// ---------- Several pages ----------
+
+// The picked tabs that still exist and can be read, in tab-strip order.
+const pickedTabs = async () => {
+    if (!picked.length) return [];
+    const tabs = (await listWindowTabs()).filter(tab => picked.includes(tab.id) && !tabBlock(tab));
+    picked = tabs.map(tab => tab.id);
+    return tabs;
+};
+
+const pagesTokens = (pages) => pages.reduce((sum, page) => sum + estimateTokens(formatPage(page)), 0);
+const pagesLabel = (n) => t(lang, n > 1 ? "nPages" : "onePage", { n });
+
+const refreshPagesBtn = () => {
+    els.pagesBtn.textContent = picked.length ? pagesLabel(picked.length) : t(lang, "pages");
+    els.pagesBtn.classList.toggle("on", picked.length > 0);
+};
+
+const setPicked = (ids) => {
+    picked = ids.slice(0, MAX_PAGES);
+    refreshPagesBtn();
+    schedulePageSize();
+};
+
+let pagesRun = 0;
+const updatePagesTotal = async () => {
+    const run = ++pagesRun;
+    els.pagesAccess.hidden = true;
+    els.pagesTotal.textContent = picked.length ? pagesLabel(picked.length) : "";
+    if (!picked.length) return;
+    const tabs = await pickedTabs();
+    const { pages, denied } = tabs.length ? await readTabs(tabs, await maxPageChars()) : { pages: [], denied: 0 };
+    if (run !== pagesRun) return;
+    els.pagesAccess.hidden = !denied;
+    if (pages.length && !denied) {
+        els.pagesTotal.textContent = `${pagesLabel(pages.length)} · ${t(lang, "pageSize", { n: formatTokens(pagesTokens(pages)) })}`;
+    }
+};
+
+const renderPages = async () => {
+    const tabs = await listWindowTabs();
+    $("pages-hint").textContent = t(lang, "pagesHint", { n: MAX_PAGES });
+    els.pagesList.textContent = "";
+    const full = picked.length >= MAX_PAGES;
+    // One click for the whole tab group of the page being read, where the browser has groups.
+    const here = tabs.find(tab => currentTab && tab.id === currentTab.id);
+    const group = groupTabs(tabs, here).slice(0, MAX_PAGES);
+    const groupBtn = $("pages-group");
+    groupBtn.hidden = group.length < 2;
+    groupBtn.textContent = t(lang, "pagesGroup", { n: group.length });
+    groupBtn.onclick = () => { setPicked(group.map(tab => tab.id)); renderPages(); };
+    for (const tab of tabs) {
+        const block = tabBlock(tab);
+        const on = picked.includes(tab.id);
+        const row = document.createElement("label");
+        const grouped = group.length > 1 && groupOf(tab) === groupOf(here);
+        row.className = `pages-row${block ? " blocked" : ""}${on ? " picked" : ""}${grouped ? " grouped" : ""}`;
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = on;
+        box.disabled = !!block || (full && !on);
+        box.addEventListener("change", () => {
+            setPicked(box.checked ? [...picked, tab.id] : picked.filter(id => id !== tab.id));
+            renderPages();
+        });
+        const text = document.createElement("div");
+        text.className = "pages-text";
+        const name = document.createElement("div");
+        name.className = "pages-name";
+        name.textContent = tab.title || tab.url || "";
+        const host = document.createElement("div");
+        host.className = "pages-host muted small";
+        let where = "";
+        try { where = new URL(tab.url).host; } catch { /* no usable address */ }
+        host.textContent = block ? t(lang, block === "asleep" ? "pagesAsleep" : "pagesUnreadable") : where;
+        text.append(name, host);
+        row.append(box, text);
+        els.pagesList.appendChild(row);
+    }
+    updatePagesTotal();
+};
+
+const openPages = async () => {
+    if (busy) return;
+    hideSlash();
+    // Start from the page being read, so "this page and that one" is two clicks.
+    currentTab = await getActiveTab();
+    if (!picked.length) {
+        if (currentTab && !tabBlock(currentTab)) setPicked([currentTab.id]);
+    }
+    await renderPages();
+    els.pages.hidden = false;
+};
+
+const closePages = () => {
+    els.pages.hidden = true;
+    // A choice of pages is meant to be sent: turn "Page" on with it.
+    if (picked.length && !els.include.checked) els.include.checked = true;
+    schedulePageSize();
+    els.input.focus();
 };
 
 const pageErrorNotice = (error) => {
@@ -265,9 +386,10 @@ const systemPrompt = () => `${t(lang, "system")}\n\n${PAGE_RULES[lang] || PAGE_R
  * fromInput:   restore the text into the input box on failure
  * restore:     what to put back instead (a /command as it was typed)
  * A pending screenshot always goes with the message.
+ * single:      attach only the current page, even when several are picked
  * images:      [{ mediaType, data }] page images sent with the message (vision models)
  */
-const send = async (text, { attachPage = els.include.checked, display, tag = "", fromInput = false, restore, images } = {}) => {
+const send = async (text, { attachPage = els.include.checked, display, tag = "", fromInput = false, restore, images, single = false } = {}) => {
     text = text.trim();
     if (!text || busy) return;
     const image = pendingImage;
@@ -278,7 +400,26 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
 
     let content = text;
     const previousPage = conv.pageSent;
-    if (attachPage) {
+    const again = () => send(text, { attachPage, display, tag, fromInput, restore, images, single });
+    const tabs = attachPage && !single ? await pickedTabs() : [];
+    if (tabs.length) {
+        const { pages, denied } = await readTabs(tabs, await maxPageChars());
+        if (denied || !pages.length) {
+            if (denied) { showNotice(t(lang, "pagesNeedAccess"), true); retry = again; }
+            else showNotice(t(lang, "pagesNone"));
+            putBack();
+            return;
+        }
+        const key = pages.map(page => page.url).join("\n");
+        if (conv.pageSent !== key) {
+            content = `${pages.map(page => formatPage(page)).join("\n\n")}\n\n${text}`;
+            conv.pageSent = key;
+            const pageTag = `📄 ${pagesLabel(pages.length)} · ${t(lang, "pageSize", { n: formatTokens(pagesTokens(pages)) })}`;
+            tag = tag ? `${tag} · ${pageTag}` : pageTag;
+        } else {
+            content = `[Pages: ${pages.map(page => page.url).join(", ")}]\n${text}`;
+        }
+    } else if (attachPage) {
         currentTab = await getActiveTab();
         const url = currentTab?.url || "";
         if (conv.pageSent !== url) {
@@ -290,7 +431,7 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
                 tag = tag ? `${tag} · ${pageTag}` : pageTag;
             } catch (error) {
                 pageErrorNotice(error);
-                if (error.kind === "permission") retry = () => send(text, { attachPage, display, tag, fromInput, restore, images });
+                if (error.kind === "permission") retry = again;
                 putBack();
                 return;
             }
@@ -414,6 +555,7 @@ const sendImages = async (items, promptKey, labelKey, page) => {
     const context = !withText && page?.url ? `\n\n[Page: ${page.title || ""} - ${page.url}]` : "";
     return send(`${t(lang, withText ? `${promptKey}Text` : promptKey)}\n\n${lines.join("\n")}${context}`, {
         attachPage: withText,
+        single: true,   // the images come from this page, so does the text
         display: t(lang, labelKey),
         tag: imagesTag(loaded.length),
         images: forModel(loaded)
@@ -421,15 +563,18 @@ const sendImages = async (items, promptKey, labelKey, page) => {
 };
 
 const PAGE_ACTIONS = {
-    summarize: ["pSummarize", "actSummarize"],
-    keypoints: ["pKeyPoints", "actKeyPoints"],
+    summarize: ["pSummarize", "actSummarize", "pSummarizeMany"],
+    keypoints: ["pKeyPoints", "actKeyPoints", "pKeyPointsMany"],
     translate: ["pTranslate", "actTranslate"]
 };
 
-const runAction = async (action) => {
+// single: act on the current page only, whatever is ticked in "Pages".
+const runAction = async (action, { single = false } = {}) => {
     if (PAGE_ACTIONS[action]) {
-        const [promptKey, labelKey] = PAGE_ACTIONS[action];
-        return send(t(lang, promptKey), { attachPage: true, display: t(lang, labelKey) });
+        const [promptKey, labelKey, manyKey] = PAGE_ACTIONS[action];
+        // Several pages ticked: summarize and key points compare them; translating stays a one-page job.
+        const many = !single && !!manyKey && (await pickedTabs()).length > 1;
+        return send(t(lang, many ? manyKey : promptKey), { attachPage: true, display: t(lang, labelKey), single: !many });
     }
     if (action === "images") {
         clearTransient();
@@ -485,6 +630,7 @@ const runPrompt = async (p, input = "", restore, given = {}) => {
     const excerpt = shown.length > 140 ? `${shown.slice(0, 140)}…` : shown;
     return send(fillTemplate(p.prompt, { input, selection }), {
         attachPage: !!p.usePage,
+        single: !!given.single || !!images,   // images come from the current page, so does the text
         display: excerpt ? `${label}\n${excerpt}` : label,
         restore,
         images,
@@ -709,6 +855,7 @@ const openThread = async (id) => {
     const thread = await loadThread(id);
     if (!thread) return renderHistory();
     conv = { id: thread.id, created: thread.created, messages: thread.messages, pageSent: thread.pageSent || "" };
+    setPicked([]);
     await browser.storage.session.set({ conversation: conv });
     renderAll();
     closeHistory();
@@ -791,10 +938,11 @@ const handlePending = async (req) => {
     lastPendingTs = req.ts;
     await browser.storage.session.remove("pendingRequest");
     await updatePage();
-    if (req.action === "summarize") return runAction("summarize");
+    // The right-click menu targets the page it was opened on, not the ticked pages.
+    if (req.action === "summarize") return runAction("summarize", { single: true });
     if (req.action === "prompt") {
         const p = prompts.find(x => x.id === req.promptId);
-        return p ? runPrompt(p, "", undefined, { selection: req.text, src: req.src }) : undefined;
+        return p ? runPrompt(p, "", undefined, { selection: req.text, src: req.src, single: true }) : undefined;
     }
     if (req.action === "image" && req.src) return sendImages([{ src: req.src, alt: "" }], "pImage", "actImage", currentTab);
     if (req.action === "explain" && req.text) return sendSelection(req.text, "pExplain", "actExplain");
@@ -858,6 +1006,7 @@ const init = async () => {
     $("new-chat").addEventListener("click", () => {
         if (busy) return;
         conv = freshConv();
+        setPicked([]);
         setPendingImage(null);
         saveConv();
         renderAll();
@@ -874,6 +1023,13 @@ const init = async () => {
         els.historySearch.focus();
     });
     $("history-close").addEventListener("click", closeHistory);
+    els.pagesBtn.addEventListener("click", openPages);
+    $("pages-close").addEventListener("click", closePages);
+    $("pages-done").addEventListener("click", closePages);
+    $("pages-clear").addEventListener("click", () => { setPicked([]); renderPages(); });
+    $("pages-grant").addEventListener("click", () => {
+        requestPageAccess().then((granted) => { if (granted) updatePagesTotal(); });
+    });
     els.history.addEventListener("keydown", (e) => { if (e.key === "Escape") closeHistory(); });
     let searchTimer;
     els.historySearch.addEventListener("input", () => {
