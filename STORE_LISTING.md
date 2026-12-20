@@ -89,10 +89,12 @@ Interface en français et en anglais.
 
 ```
 1. Summarise any page in one click, with a token estimate before you send.
-2. Capture part of the page and ask a vision model about it.
-3. Type / to run built-in actions or your own custom prompts.
-4. Optional conversation history, searchable and stored on your device only.
-5. Connect any OpenAI-compatible provider and write your own prompts.
+2. Tick several open tabs, or a whole tab group, to ask one question about all of them.
+3. Summarise then compares the pages you ticked: what they share and where they differ.
+4. Capture part of the page and ask a vision model about it.
+5. Type / to run built-in actions or your own custom prompts.
+6. Optional conversation history, searchable and stored on your device only.
+7. Connect any OpenAI-compatible provider and write your own prompts.
 ```
 
 | Field | Value |
@@ -156,7 +158,7 @@ Useful if the reviewer asks.
 | Asset | Size | Status |
 |---|---|---|
 | Add-on icon | 128×128 PNG | ✅ `images/icon-128px.png` (taken from the manifest) |
-| Screenshots | 1280×800 recommended (min 600×375), PNG/JPG | ✅ `screenshots/1-summarize.png`, `2-screenshot.png`, `3-commands.png`, `4-history.png`, `5-options.png` (1280×800, 0.2 interface) |
+| Screenshots | 1280×800 recommended (min 600×375), PNG/JPG | ✅ `screenshots/1-summarize.png`, `2-pages.png`, `3-compare.png`, `4-screenshot.png`, `5-commands.png`, `6-history.png`, `7-options.png` (1280×800, 0.3 interface) |
 
 Screenshots can be added after submission from **Edit Product Page → Images**.
 
