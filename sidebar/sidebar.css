@@ -334,5 +334,7 @@ body { position: relative; }
 .pages-text { min-width: 0; flex: 1; }
 .pages-name, .pages-host { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pages-name { font-weight: 600; }
+.pages-group { align-self: flex-start; }
+.pages-row.grouped { box-shadow: inset 3px 0 0 var(--accent); }
 .pages-foot { display: flex; align-items: center; gap: 8px; }
 .pages-foot span { flex: 1; }

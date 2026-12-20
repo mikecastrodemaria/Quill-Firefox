@@ -40,7 +40,7 @@ Quill lets you ask questions about the page you are reading, from the Firefox si
 
 WORK WITH THE PAGE
 • Turn on "Page" to include the current page in your question. Menus, footers and cookie banners are left out, and you see the estimated size before sending.
-• "Pages" lets you tick several open tabs and ask one question about all of them.
+• "Pages" lets you tick several open tabs and ask one question about all of them. One click selects the whole tab group.
 • One-click actions: summarize, key points, translate, explain the selection.
 • Right-click selected text to explain or translate it.
 • Attach a screenshot of the page, or of one area, when your model can read images.
@@ -66,7 +66,7 @@ Quill vous permet de poser des questions sur la page que vous lisez, depuis la b
 
 TRAVAILLEZ AVEC LA PAGE
 • Activez « Page » pour joindre la page courante à votre question. Menus, pieds de page et bandeaux cookies sont écartés, et vous voyez la taille estimée avant l'envoi.
-• « Pages » permet de cocher plusieurs onglets ouverts et de poser une seule question sur l'ensemble.
+• « Pages » permet de cocher plusieurs onglets ouverts et de poser une seule question sur l'ensemble. Un clic sélectionne tout le groupe d'onglets.
 • Actions en un clic : résumer, points clés, traduire, expliquer la sélection.
 • Clic droit sur un texte sélectionné pour l'expliquer ou le traduire.
 • Joignez une capture de la page, ou d'une seule zone, si votre modèle sait lire les images.
@@ -113,10 +113,10 @@ Quill does not collect, store or transmit any data to its developers. API keys, 
 
 ## 3. Version
 
-**Release notes (0.3.0)** (0.2.0 was already taken on AMO, which never accepts the same version twice)
+**Release notes (0.3.1)** (0.2.0 was already taken on AMO, which never accepts the same version twice)
 
 ```
-0.3.0: "Pages" button to ask one question about several open tabs at once (up to 10, each read only when you tick it), your own prompts can receive the page images and appear in the right-click menu, "Images" button and right-click entry to describe the pictures of a page, custom OpenAI-compatible endpoint, your own prompts as buttons and /commands, optional local history with search and Markdown export, page screenshots for vision models, cleaner page text with a token estimate.
+0.3.1: "Pages" button to ask one question about several open tabs at once (up to 10, each read only when you tick it), with one click to select the tab group of the current page, your own prompts can receive the page images and appear in the right-click menu, "Images" button and right-click entry to describe the pictures of a page, custom OpenAI-compatible endpoint, your own prompts as buttons and /commands, optional local history with search and Markdown export, page screenshots for vision models, cleaner page text with a token estimate.
 ```
 
 Previous (0.1.1): first public version (0.1.0 was only an upload test), AI chat in the sidebar with 4 providers, current-page context, quick actions and context menu.

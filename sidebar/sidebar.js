@@ -10,7 +10,7 @@ import { newId, loadPrompts, usablePrompts, needsSelection, fillTemplate, isHist
     loadThread, saveThread, deleteThread, searchThreads, toMarkdown, withoutImages } from '../core/store.js';
 import { captureTab, toAttachment, imageUrl } from '../core/capture.js';
 import { listPageImages, missingAccess, loadImages } from '../core/images.js';
-import { MAX_PAGES, tabBlock, listWindowTabs, readTabs } from '../core/tabs.js';
+import { groupOf, groupTabs, MAX_PAGES, tabBlock, listWindowTabs, readTabs } from '../core/tabs.js';
 
 const DEFAULT_PAGE_CHARS = 20000;
 const $ = (id) => document.getElementById(id);
@@ -307,11 +307,19 @@ const renderPages = async () => {
     $("pages-hint").textContent = t(lang, "pagesHint", { n: MAX_PAGES });
     els.pagesList.textContent = "";
     const full = picked.length >= MAX_PAGES;
+    // One click for the whole tab group of the page being read, where the browser has groups.
+    const here = tabs.find(tab => currentTab && tab.id === currentTab.id);
+    const group = groupTabs(tabs, here).slice(0, MAX_PAGES);
+    const groupBtn = $("pages-group");
+    groupBtn.hidden = group.length < 2;
+    groupBtn.textContent = t(lang, "pagesGroup", { n: group.length });
+    groupBtn.onclick = () => { setPicked(group.map(tab => tab.id)); renderPages(); };
     for (const tab of tabs) {
         const block = tabBlock(tab);
         const on = picked.includes(tab.id);
         const row = document.createElement("label");
-        row.className = `pages-row${block ? " blocked" : ""}${on ? " picked" : ""}`;
+        const grouped = group.length > 1 && groupOf(tab) === groupOf(here);
+        row.className = `pages-row${block ? " blocked" : ""}${on ? " picked" : ""}${grouped ? " grouped" : ""}`;
         const box = document.createElement("input");
         box.type = "checkbox";
         box.checked = on;
@@ -341,8 +349,8 @@ const openPages = async () => {
     if (busy) return;
     hideSlash();
     // Start from the page being read, so "this page and that one" is two clicks.
+    currentTab = await getActiveTab();
     if (!picked.length) {
-        currentTab = await getActiveTab();
         if (currentTab && !tabBlock(currentTab)) setPicked([currentTab.id]);
     }
     await renderPages();
