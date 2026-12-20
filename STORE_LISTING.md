@@ -97,6 +97,18 @@ Interface en français et en anglais.
 7. Connect any OpenAI-compatible provider and write your own prompts.
 ```
 
+**Screenshot captions (French)** (switch the listing language to "Français" before pasting, otherwise the English ones are overwritten)
+
+```
+1. Résumez n'importe quelle page en un clic, avec une estimation des tokens avant l'envoi.
+2. Cochez plusieurs onglets ouverts, ou tout un groupe d'onglets, pour poser une seule question sur l'ensemble.
+3. Résumer compare alors les pages cochées : ce qu'elles ont en commun et ce qui les distingue.
+4. Capturez une partie de la page et interrogez un modèle de vision à son sujet.
+5. Tapez / pour lancer les actions intégrées ou vos propres prompts.
+6. Historique des conversations en option, consultable par recherche et stocké uniquement sur votre appareil.
+7. Connectez n'importe quel fournisseur compatible OpenAI et écrivez vos propres prompts.
+```
+
 | Field | Value |
 |---|---|
 | Categories (up to 3) | **Language Support** and **Social & Communication** |
