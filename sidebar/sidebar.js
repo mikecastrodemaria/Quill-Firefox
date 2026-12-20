@@ -555,6 +555,7 @@ const sendImages = async (items, promptKey, labelKey, page) => {
     const context = !withText && page?.url ? `\n\n[Page: ${page.title || ""} - ${page.url}]` : "";
     return send(`${t(lang, withText ? `${promptKey}Text` : promptKey)}\n\n${lines.join("\n")}${context}`, {
         attachPage: withText,
+        single: true,   // the images come from this page, so does the text
         display: t(lang, labelKey),
         tag: imagesTag(loaded.length),
         images: forModel(loaded)
@@ -562,15 +563,18 @@ const sendImages = async (items, promptKey, labelKey, page) => {
 };
 
 const PAGE_ACTIONS = {
-    summarize: ["pSummarize", "actSummarize"],
-    keypoints: ["pKeyPoints", "actKeyPoints"],
+    summarize: ["pSummarize", "actSummarize", "pSummarizeMany"],
+    keypoints: ["pKeyPoints", "actKeyPoints", "pKeyPointsMany"],
     translate: ["pTranslate", "actTranslate"]
 };
 
-const runAction = async (action) => {
+// single: act on the current page only, whatever is ticked in "Pages".
+const runAction = async (action, { single = false } = {}) => {
     if (PAGE_ACTIONS[action]) {
-        const [promptKey, labelKey] = PAGE_ACTIONS[action];
-        return send(t(lang, promptKey), { attachPage: true, display: t(lang, labelKey) });
+        const [promptKey, labelKey, manyKey] = PAGE_ACTIONS[action];
+        // Several pages ticked: summarize and key points compare them; translating stays a one-page job.
+        const many = !single && !!manyKey && (await pickedTabs()).length > 1;
+        return send(t(lang, many ? manyKey : promptKey), { attachPage: true, display: t(lang, labelKey), single: !many });
     }
     if (action === "images") {
         clearTransient();
@@ -626,6 +630,7 @@ const runPrompt = async (p, input = "", restore, given = {}) => {
     const excerpt = shown.length > 140 ? `${shown.slice(0, 140)}…` : shown;
     return send(fillTemplate(p.prompt, { input, selection }), {
         attachPage: !!p.usePage,
+        single: !!given.single || !!images,   // images come from the current page, so does the text
         display: excerpt ? `${label}\n${excerpt}` : label,
         restore,
         images,
@@ -933,10 +938,11 @@ const handlePending = async (req) => {
     lastPendingTs = req.ts;
     await browser.storage.session.remove("pendingRequest");
     await updatePage();
-    if (req.action === "summarize") return runAction("summarize");
+    // The right-click menu targets the page it was opened on, not the ticked pages.
+    if (req.action === "summarize") return runAction("summarize", { single: true });
     if (req.action === "prompt") {
         const p = prompts.find(x => x.id === req.promptId);
-        return p ? runPrompt(p, "", undefined, { selection: req.text, src: req.src }) : undefined;
+        return p ? runPrompt(p, "", undefined, { selection: req.text, src: req.src, single: true }) : undefined;
     }
     if (req.action === "image" && req.src) return sendImages([{ src: req.src, alt: "" }], "pImage", "actImage", currentTab);
     if (req.action === "explain" && req.text) return sendSelection(req.text, "pExplain", "actExplain");

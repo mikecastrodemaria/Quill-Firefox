@@ -40,7 +40,7 @@ Quill lets you ask questions about the page you are reading, from the Firefox si
 
 WORK WITH THE PAGE
 • Turn on "Page" to include the current page in your question. Menus, footers and cookie banners are left out, and you see the estimated size before sending.
-• "Pages" lets you tick several open tabs and ask one question about all of them. One click selects the whole tab group.
+• "Pages" lets you tick several open tabs and ask one question about all of them. One click selects the whole tab group, and "Summarize" then compares the pages.
 • One-click actions: summarize, key points, translate, explain the selection.
 • Right-click selected text to explain or translate it.
 • Attach a screenshot of the page, or of one area, when your model can read images.
@@ -66,7 +66,7 @@ Quill vous permet de poser des questions sur la page que vous lisez, depuis la b
 
 TRAVAILLEZ AVEC LA PAGE
 • Activez « Page » pour joindre la page courante à votre question. Menus, pieds de page et bandeaux cookies sont écartés, et vous voyez la taille estimée avant l'envoi.
-• « Pages » permet de cocher plusieurs onglets ouverts et de poser une seule question sur l'ensemble. Un clic sélectionne tout le groupe d'onglets.
+• « Pages » permet de cocher plusieurs onglets ouverts et de poser une seule question sur l'ensemble. Un clic sélectionne tout le groupe d'onglets, et « Résumer » compare alors les pages.
 • Actions en un clic : résumer, points clés, traduire, expliquer la sélection.
 • Clic droit sur un texte sélectionné pour l'expliquer ou le traduire.
 • Joignez une capture de la page, ou d'une seule zone, si votre modèle sait lire les images.
@@ -113,10 +113,10 @@ Quill does not collect, store or transmit any data to its developers. API keys, 
 
 ## 3. Version
 
-**Release notes (0.3.1)** (0.2.0 was already taken on AMO, which never accepts the same version twice)
+**Release notes (0.3.2)** (0.2.0 was already taken on AMO, which never accepts the same version twice)
 
 ```
-0.3.1: "Pages" button to ask one question about several open tabs at once (up to 10, each read only when you tick it), with one click to select the tab group of the current page, your own prompts can receive the page images and appear in the right-click menu, "Images" button and right-click entry to describe the pictures of a page, custom OpenAI-compatible endpoint, your own prompts as buttons and /commands, optional local history with search and Markdown export, page screenshots for vision models, cleaner page text with a token estimate.
+0.3.2: "Pages" button to ask one question about several open tabs at once (up to 10, each read only when you tick it), with one click to select the tab group of the current page; Summarize and Key points compare the ticked pages and your own prompts can receive them, your own prompts can receive the page images and appear in the right-click menu, "Images" button and right-click entry to describe the pictures of a page, custom OpenAI-compatible endpoint, your own prompts as buttons and /commands, optional local history with search and Markdown export, page screenshots for vision models, cleaner page text with a token estimate.
 ```
 
 Previous (0.1.1): first public version (0.1.0 was only an upload test), AI chat in the sidebar with 4 providers, current-page context, quick actions and context menu.
@@ -126,7 +126,7 @@ Previous (0.1.1): first public version (0.1.0 was only an upload test), AI chat 
 ```
 No account is needed to test. In the add-on options, enable "OVHcloud AI Endpoints" (works without an API key, anonymous rate-limited tier), set it as the active provider, then open the sidebar from the toolbar button. Open any article and click "Summarize".
 
-Optional checks: the camera button next to the message box attaches a screenshot of the visible page (needs a vision-capable model to be answered). The "Images" button sends the main pictures of the page to the model. The "Pages" button lists the tabs of the window: tick two or three, close the list and ask a question about them. Typing "/" in the message box lists the commands. The clock button opens the history, which is off until the user turns it on.
+Optional checks: the camera button next to the message box attaches a screenshot of the visible page (needs a vision-capable model to be answered). The "Images" button sends the main pictures of the page to the model. The "Pages" button lists the tabs of the window: tick two or three, close the list and click "Summarize" to get a comparison. Typing "/" in the message box lists the commands. The clock button opens the history, which is off until the user turns it on.
 
 Source: https://github.com/mikecastrodemaria/Quill-Firefox (no minification, no build step). core/API.js and core/providers.js are shared with the Thunderbird add-on Quill.
 
