@@ -30,63 +30,67 @@ quill-ai-sidebar
 **Summary** (max 250 characters)
 
 ```
-Chat with Claude, OpenAI, OVHcloud, Ollama or any OpenAI-compatible API in the sidebar, and talk with the page you are reading: summarize, explain, translate, screenshot. Your own key, no middleman.
+Ask questions about the page you are reading, from the Firefox sidebar: summarize, pull out the key points, translate, explain a selection or attach a screenshot. You choose the AI provider and use your own key. No Quill account, no Quill server.
 ```
 
 **Description** — typed by hand in the dashboard: it does not come from the package
 
 ```
-Quill brings an AI assistant to the Firefox sidebar, next to the page you are reading. You bring your own API key, and nothing goes through a Quill server.
+Quill lets you ask questions about the page you are reading, from the Firefox sidebar. Summarize an article, pull out the key points or ask a follow-up question without switching tabs.
 
-CHAT WITH THE PROVIDER YOU CHOOSE
-• Anthropic (Claude), OpenAI, OVHcloud AI Endpoints (EU hosting, free anonymous tier) or Ollama (100% local).
-• Any OpenAI-compatible endpoint: OpenRouter, Mistral, Groq, DeepSeek, LM Studio, vLLM... Enter its URL and Quill asks for access to that host only.
-
-TALK WITH THE PAGE
-• Turn on "Page" to ask questions about the current page. Menus, footers, sidebars and cookie banners are left out, and you see the estimated size in tokens before sending.
-• One-click actions: Summarize, Key points, Translate, Explain selection.
-• Right-click menu: summarize the page, explain or translate the selected text.
-• Screenshot button: attach what you see, or just one area of it, for vision-capable models.
+WORK WITH THE PAGE
+• Turn on "Page" to include the current page in your question. Menus, footers and cookie banners are left out, and you see the estimated size before sending.
+• One-click actions: summarize, key points, translate, explain the selection.
+• Right-click selected text to explain or translate it.
+• Attach a screenshot of the page, or of one area, when your model can read images.
+• "Images" sends the main pictures of the page to your model for a description. Right-click any picture to describe just that one.
 
 MAKE IT YOURS
 • Write your own prompts: each one becomes a button and a /command in the message box.
 • Optional history, off by default: reopen, search and delete past conversations.
 • Export any conversation to Markdown.
 
-PRIVATE BY DESIGN
-• Requests go directly from your browser to the provider you chose: no Quill server, no account, no tracking.
-• API keys, prompts and history stay in your browser. Screenshots are never written to the history.
-• Pages are read or captured only when you ask.
+YOU CHOOSE THE AI PROVIDER
+• Quill works with your own API key, or with a model running on your computer. The options page lists the supported services and accepts a custom endpoint.
+• There is no Quill account and no Quill server. When you include a page, a selection, a screenshot or page images in a request, Quill sends that content to the provider you configured, and nowhere else.
+• API keys, prompts and history stay in your browser. Screenshots and page images are never written to the history.
 
-Interface in English and French. Sister project of Quill for Thunderbird and Quill for Chrome.
+Interface in English and French.
 ```
 
 **Description (French)** — select "French – fr" in the language menu, then paste:
 
 ```
-Quill installe un assistant IA dans la barre latérale de Firefox, à côté de la page que vous lisez. Vous utilisez votre propre clé API, et rien ne passe par un serveur Quill.
+Quill vous permet de poser des questions sur la page que vous lisez, depuis la barre latérale de Firefox. Résumez un article, extrayez les points clés ou posez une question de suivi sans changer d'onglet.
 
-DISCUTEZ AVEC LE FOURNISSEUR DE VOTRE CHOIX
-• Anthropic (Claude), OpenAI, OVHcloud AI Endpoints (hébergement en Europe, offre anonyme gratuite) ou Ollama (100 % local).
-• Tout endpoint compatible OpenAI : OpenRouter, Mistral, Groq, DeepSeek, LM Studio, vLLM... Saisissez son URL, Quill demande l'accès à cet hôte uniquement.
-
-INTERROGEZ LA PAGE
-• Activez « Page » pour poser des questions sur la page courante. Menus, pieds de page, barres latérales et bandeaux cookies sont écartés, et vous voyez la taille estimée en tokens avant l'envoi.
-• Actions en un clic : Résumer, Points clés, Traduire, Expliquer la sélection.
-• Menu du clic droit : résumer la page, expliquer ou traduire le texte sélectionné.
-• Bouton capture d'écran : joignez ce que vous voyez, ou une seule zone, pour les modèles capables de lire les images.
+TRAVAILLEZ AVEC LA PAGE
+• Activez « Page » pour joindre la page courante à votre question. Menus, pieds de page et bandeaux cookies sont écartés, et vous voyez la taille estimée avant l'envoi.
+• Actions en un clic : résumer, points clés, traduire, expliquer la sélection.
+• Clic droit sur un texte sélectionné pour l'expliquer ou le traduire.
+• Joignez une capture de la page, ou d'une seule zone, si votre modèle sait lire les images.
+• « Images » envoie les principales images de la page à votre modèle pour les décrire. Clic droit sur une image pour ne décrire que celle-là.
 
 ADAPTEZ-LE À VOTRE USAGE
 • Écrivez vos propres prompts : chacun devient un bouton et une /commande dans la zone de saisie.
 • Historique optionnel, désactivé par défaut : rouvrez, recherchez et supprimez vos conversations.
 • Exportez n'importe quelle conversation en Markdown.
 
-CONFIDENTIEL PAR CONCEPTION
-• Les requêtes partent directement de votre navigateur vers le fournisseur choisi : pas de serveur Quill, pas de compte, pas de pistage.
-• Clés API, prompts et historique restent dans votre navigateur. Les captures d'écran ne sont jamais écrites dans l'historique.
-• Les pages ne sont lues ou capturées que lorsque vous le demandez.
+VOUS CHOISISSEZ LE FOURNISSEUR D'IA
+• Quill fonctionne avec votre propre clé API, ou avec un modèle qui tourne sur votre ordinateur. La page d'options liste les services pris en charge et accepte un endpoint personnalisé.
+• Il n'y a ni compte Quill ni serveur Quill. Quand vous joignez une page, une sélection, une capture ou des images de la page à une requête, Quill envoie ce contenu au fournisseur que vous avez configuré, et nulle part ailleurs.
+• Clés API, prompts et historique restent dans votre navigateur. Les captures d'écran et les images de page ne sont jamais écrites dans l'historique.
 
-Interface en français et en anglais. Projet frère de Quill pour Thunderbird et de Quill pour Chrome.
+Interface en français et en anglais.
+```
+
+**Screenshot captions** (one per image, in upload order)
+
+```
+1. Summarise any page in one click, with a token estimate before you send.
+2. Capture part of the page and ask a vision model about it.
+3. Type / to run built-in actions or your own custom prompts.
+4. Optional conversation history, searchable and stored on your device only.
+5. Connect any OpenAI-compatible provider and write your own prompts.
 ```
 
 | Field | Value |
@@ -107,10 +111,10 @@ Quill does not collect, store or transmit any data to its developers. API keys, 
 
 ## 3. Version
 
-**Release notes (0.2.2)** (0.2.0 was already taken on AMO, which never accepts the same version twice)
+**Release notes (0.2.3)** (0.2.0 was already taken on AMO, which never accepts the same version twice)
 
 ```
-0.2.2: custom OpenAI-compatible endpoint, your own prompts as buttons and /commands, optional local history with search and Markdown export, page screenshots for vision models, cleaner page text with a token estimate.
+0.2.3: "Images" button and right-click entry to describe the pictures of a page, custom OpenAI-compatible endpoint, your own prompts as buttons and /commands, optional local history with search and Markdown export, page screenshots for vision models, cleaner page text with a token estimate.
 ```
 
 Previous (0.1.1): first public version (0.1.0 was only an upload test), AI chat in the sidebar with 4 providers, current-page context, quick actions and context menu.
@@ -120,7 +124,7 @@ Previous (0.1.1): first public version (0.1.0 was only an upload test), AI chat 
 ```
 No account is needed to test. In the add-on options, enable "OVHcloud AI Endpoints" (works without an API key, anonymous rate-limited tier), set it as the active provider, then open the sidebar from the toolbar button. Open any article and click "Summarize".
 
-Optional checks: the camera button next to the message box attaches a screenshot of the visible page (needs a vision-capable model to be answered). Typing "/" in the message box lists the commands. The clock button opens the history, which is off until the user turns it on.
+Optional checks: the camera button next to the message box attaches a screenshot of the visible page (needs a vision-capable model to be answered). The "Images" button sends the main pictures of the page to the model. Typing "/" in the message box lists the commands. The clock button opens the history, which is off until the user turns it on.
 
 Source: https://github.com/mikecastrodemaria/Quill-Firefox (no minification, no build step). core/API.js and core/providers.js are shared with the Thunderbird add-on Quill.
 

@@ -303,3 +303,14 @@ body { position: relative; }
 
 /* ---------- Page size ---------- */
 .page-size { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ---------- Page image thumbnails in a user message ---------- */
+.thumbs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.thumbs img {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, .5);
+    background: #fff;
+}
