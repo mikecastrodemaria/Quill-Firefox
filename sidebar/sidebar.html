@@ -34,6 +34,7 @@
                 <div id="page-url" class="page-url muted small"></div>
             </div>
             <span id="page-size" class="page-size small muted" hidden></span>
+            <button id="pages-btn" class="chip-btn pages-btn" data-i18n-title="pagesTitle" data-i18n="pages">Pages</button>
             <label class="switch" data-i18n-title="includePageTitle">
                 <input type="checkbox" id="include-page">
                 <span class="slider" aria-hidden="true"></span>
@@ -85,6 +86,27 @@
         <input type="text" id="history-search" data-i18n-placeholder="historySearch" spellcheck="false">
         <div id="history-list" class="history-list"></div>
         <p class="muted small drawer-foot" data-i18n="historyLocal"></p>
+    </aside>
+
+    <aside id="pages" class="drawer" hidden>
+        <div class="drawer-head">
+            <strong data-i18n="pages">Pages</strong>
+            <button id="pages-close" class="icon-btn" data-i18n-title="close" aria-label="Close">
+                <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+            </button>
+        </div>
+        <p id="pages-hint" class="muted small pages-hint"></p>
+        <button id="pages-group" class="btn small-btn pages-group" data-i18n-title="pagesGroupTitle" hidden></button>
+        <div id="pages-list" class="history-list"></div>
+        <div id="pages-access" class="page-notice small" hidden>
+            <span data-i18n="pagesNeedAccess"></span>
+            <button id="pages-grant" class="btn small-btn" data-i18n="pageGrant">Allow</button>
+        </div>
+        <div class="pages-foot">
+            <span id="pages-total" class="small muted"></span>
+            <button id="pages-clear" class="btn small-btn" data-i18n="pagesClear">Clear</button>
+            <button id="pages-done" class="btn primary small-btn" data-i18n="pagesDone">Done</button>
+        </div>
     </aside>
 
     <aside id="cropper" class="drawer" hidden>
