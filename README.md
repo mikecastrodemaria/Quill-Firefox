@@ -1,4 +1,4 @@
-# ✒️ Quill for Firefox — v0.1
+# ✒️ Quill for Firefox
 
 The Quill chat in a Firefox **sidebar** (which you can put on the right), with the same providers as [Quill for Thunderbird](https://github.com/mikecastrodemaria/Quill) and the ability to **talk with the current page**.
 
