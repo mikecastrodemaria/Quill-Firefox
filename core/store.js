@@ -7,7 +7,7 @@ const threadKey = (id) => `thread:${id}`;
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 // ============ CUSTOM PROMPTS ============
-// { id, trigger, label, prompt, usePage }
+// { id, trigger, label, prompt, usePage, useImages, inMenu }
 // Template variables: {{selection}} (text selected in the page) and {{input}}
 // (whatever is typed after the /command).
 

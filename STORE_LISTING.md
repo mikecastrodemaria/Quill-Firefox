@@ -46,7 +46,7 @@ WORK WITH THE PAGE
 • "Images" sends the main pictures of the page to your model for a description. Right-click any picture to describe just that one.
 
 MAKE IT YOURS
-• Write your own prompts: each one becomes a button and a /command in the message box.
+• Write your own prompts: each one becomes a button and a /command in the message box. A prompt can also receive the page images and appear in the right-click menu.
 • Optional history, off by default: reopen, search and delete past conversations.
 • Export any conversation to Markdown.
 
@@ -71,7 +71,7 @@ TRAVAILLEZ AVEC LA PAGE
 • « Images » envoie les principales images de la page à votre modèle pour les décrire. Clic droit sur une image pour ne décrire que celle-là.
 
 ADAPTEZ-LE À VOTRE USAGE
-• Écrivez vos propres prompts : chacun devient un bouton et une /commande dans la zone de saisie.
+• Écrivez vos propres prompts : chacun devient un bouton et une /commande dans la zone de saisie. Un prompt peut aussi recevoir les images de la page et apparaître dans le menu du clic droit.
 • Historique optionnel, désactivé par défaut : rouvrez, recherchez et supprimez vos conversations.
 • Exportez n'importe quelle conversation en Markdown.
 
@@ -111,10 +111,10 @@ Quill does not collect, store or transmit any data to its developers. API keys, 
 
 ## 3. Version
 
-**Release notes (0.2.3)** (0.2.0 was already taken on AMO, which never accepts the same version twice)
+**Release notes (0.2.4)** (0.2.0 was already taken on AMO, which never accepts the same version twice)
 
 ```
-0.2.3: "Images" button and right-click entry to describe the pictures of a page, custom OpenAI-compatible endpoint, your own prompts as buttons and /commands, optional local history with search and Markdown export, page screenshots for vision models, cleaner page text with a token estimate.
+0.2.4: your own prompts can receive the page images and appear in the right-click menu, "Images" button and right-click entry to describe the pictures of a page, custom OpenAI-compatible endpoint, your own prompts as buttons and /commands, optional local history with search and Markdown export, page screenshots for vision models, cleaner page text with a token estimate.
 ```
 
 Previous (0.1.1): first public version (0.1.0 was only an upload test), AI chat in the sidebar with 4 providers, current-page context, quick actions and context menu.
@@ -143,7 +143,7 @@ Useful if the reviewer asks.
 | `tabs` | Show the title, URL and favicon of the active tab in the sidebar and follow tab changes |
 | `activeTab` | Read the current page, or capture its visible area on the screenshot button, after a user action |
 | `scripting` | Inject the read-only text-extraction function into the page when the user asks for it; the page is not modified |
-| `menus` | Context-menu entries: summarize the page, explain / translate the selection |
+| `menus` | Context-menu entries: summarize the page, explain / translate the selection, describe an image, and the custom prompts the user chose to show |
 | Host: `api.anthropic.com`, `api.openai.com`, `*.ai.cloud.ovh.net` | Call the AI providers' APIs |
 | Host: `localhost`, `127.0.0.1` | Call a local Ollama server |
 | Optional host: `<all_urls>` | Requested on first use only, so the page can be read or captured without clicking the toolbar first; requested for a single host when the user enters a custom OpenAI-compatible endpoint; revocable in `about:addons` |

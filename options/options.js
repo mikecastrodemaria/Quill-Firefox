@@ -246,6 +246,14 @@ const renderPrompt = (p) => {
     page.checked = !!p.usePage;
     page.addEventListener("change", () => { p.usePage = page.checked; persistPrompts(); });
 
+    const images = q(".q-images");
+    images.checked = !!p.useImages;
+    images.addEventListener("change", () => { p.useImages = images.checked; persistPrompts(); });
+
+    const menu = q(".q-menu");
+    menu.checked = !!p.inMenu;
+    menu.addEventListener("change", () => { p.inMenu = menu.checked; persistPrompts(); });
+
     q(".q-delete").addEventListener("click", () => {
         prompts = prompts.filter(x => x !== p);
         node.remove();
@@ -259,7 +267,7 @@ const initPrompts = async () => {
     const list = $("prompt-list");
     prompts.forEach(p => list.appendChild(renderPrompt(p)));
     $("prompt-add").addEventListener("click", () => {
-        const p = { id: newId(), trigger: "", label: "", prompt: "", usePage: false };
+        const p = { id: newId(), trigger: "", label: "", prompt: "", usePage: false, useImages: false, inMenu: false };
         prompts.push(p);
         const node = renderPrompt(p);
         list.appendChild(node);
