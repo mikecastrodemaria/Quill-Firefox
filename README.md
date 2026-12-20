@@ -12,28 +12,55 @@ Full specification: [SPECIFICATION.md](SPECIFICATION.md). Chromium version: [Qui
 | ![Ask a vision model about a screenshot](screenshots/4-screenshot.png) | ![Slash commands and custom prompts](screenshots/5-commands.png) |
 | ![Local conversation history](screenshots/6-history.png) | ![Custom provider and custom prompts in the options](screenshots/7-options.png) |
 
-## Features (v0.2)
+## Features
+
+**Chat**
 
 - Sidebar toggled from the Quill toolbar button or `Alt+Shift+Q`
-- Multi-turn chat, Markdown rendering, Copy button, Markdown export, optional local conversation history with search (off by default)
+- Multi-turn chat, Markdown rendering, Copy button, Markdown export
+- Optional local conversation history with search, off by default
 - Providers: **Anthropic (Claude)**, **OpenAI**, **OVHcloud AI Endpoints**, **Ollama** (local), plus any **custom OpenAI-compatible endpoint** (OpenRouter, Mistral, Groq, LM Studio, vLLM...), switchable from the sidebar header
+- Interface in English and French
+
+**Work with the page**
+
 - "Current page" card (favicon, title, URL) following the active tab
 - **Page** toggle: attaches the page title, URL and text to your message (once per page), and shows its estimated size in tokens before you send
 - Page text is cleaned first: menus, footers, sidebars, cookie banners and hidden elements are left out; headings and lists are kept as light Markdown
 - Quick actions: Summarize, Key points, Translate, Explain selection
 - **Screenshot** button: attaches the visible part of the page, or an area you drag over it, for vision-capable models (Claude, GPT-4o, Ollama vision models...)
-- **Images** button and right-click entry on any picture: sends the main images of the page (up to 4, resized to 1024 px) to a vision-capable model, with the page text when "Page" is on
-- **Pages** button: tick up to 10 tabs of the window and ask one question about all of them, each page is read and sent in its own block, and the token estimate adds them up. When the current tab belongs to a **tab group**, one button ticks the whole group. With several pages ticked, **Summarize** and **Key points** compare them, and your own prompts with "Attach the page" receive all of them (the right-click menu always acts on the page you clicked)
-- Custom prompts can **attach the page images** and **show in the right-click menu**: on a picture they run on that picture, on selected text they fill `{{selection}}`, elsewhere they run on the page
-- Your own prompts: each one is a button and a `/command` (type `/` in the message box), with `{{selection}}` and `{{input}}` variables
-- Right click: "Quill: summarize this page", "explain / translate the selection"
-- Options page: API keys, endpoint URLs, live model lists, connection test, FR/EN interface, limits
+- **Images** button: sends the main images of the page (up to 4, resized to 1024 px) to a vision-capable model, with the page text when "Page" is on
 
-Requires **Firefox 140 or later** (desktop) — the first version with Firefox's built-in data collection consent.
+**Work with several pages**
 
-## Install / test
+- **Pages** button: tick up to 10 tabs of the window and ask one question about all of them. Each page is read only when ticked and sent in its own block; the token estimate adds them up, and beyond three pages the text budget is shared
+- When the current tab belongs to a **tab group**, one button ticks the whole group
+- With several pages ticked, **Summarize** and **Key points** compare them. Translate, Images and the right-click menu keep acting on the current page
+- The selection is cleared with each new conversation
 
-### Option A — temporary add-on (no tools needed)
+**Your own prompts**
+
+- Each prompt is a button and a `/command` (type `/` in the message box), with `{{selection}}` and `{{input}}` variables
+- A prompt can **attach the page** (or the pages ticked in Pages), **attach the page images**, and **show in the right-click menu**
+
+**Right-click menu**
+
+- "Quill: summarize this page", "explain / translate the selection", "describe this image"
+- Your own prompts, when you chose to show them there: on a picture they run on that picture, on selected text they fill `{{selection}}`, elsewhere they run on the page
+
+**Options page**
+
+- API keys, endpoint URLs, live model lists, connection test, language, answer and page size limits, custom prompts, history on/off and clearing
+
+Requires **Firefox 140 or later** (desktop), the first version with Firefox's built-in data collection consent.
+
+## Install
+
+From addons.mozilla.org: [Quill - AI sidebar](https://addons.mozilla.org/firefox/addon/quill-ai-sidebar/).
+
+## Install from source / test
+
+### Option A: temporary add-on (no tools needed)
 
 1. Clone the repository:
    ```powershell
@@ -48,7 +75,7 @@ Requires **Firefox 140 or later** (desktop) — the first version with Firefox's
 
 A temporary add-on is removed when Firefox closes. After editing the code, click **Reload** on the Quill card in `about:debugging`.
 
-### Option B — `web-ext` (auto-reload, lint)
+### Option B: `web-ext` (auto-reload, lint)
 
 Requires Node.js.
 
@@ -74,6 +101,13 @@ npx web-ext lint --source-dir . --ignore-files "*.md" "screenshots" "screenshots
 | 6 | Open `about:preferences` | "This page can't be read", chat still works |
 | 7 | Change the provider in the header | The next answer comes from that provider |
 | 8 | Enter a wrong API key and ask something | Clear error message, the question stays in the input |
+| 9 | Open three articles, click **Pages**, tick them, **Done**, then **Summarize** | The button reads "3 pages", the message shows a "3 pages" tag and the answer compares the articles |
+| 10 | Put two tabs in a tab group, open **Pages** from one of them | A "This tab's group (2 pages)" button ticks both |
+| 11 | Click **New chat** | The Pages selection is cleared |
+| 12 | Click the camera button, drag over an area, send a question (vision model) | The answer describes the captured area |
+| 13 | Right click a picture → **Quill: describe this image** (vision model) | The sidebar opens and describes that picture |
+| 14 | In the options, add a prompt with "Show in the right-click menu", then type `/` in the message box | The prompt is listed as a command, shown as a button and present in the right-click menu |
+| 15 | Turn on the history in the options, chat, reopen the sidebar, click the clock | Past conversations are listed and searchable; screenshots and images are not kept |
 
 **Debugging:** `about:debugging` → Quill → **Inspect** opens the DevTools for the add-on (background, sidebar and options pages).
 
@@ -87,7 +121,7 @@ $env:OLLAMA_ORIGINS = "moz-extension://*"; ollama serve
 
 ## Page access
 
-A page is read only when you turn on **Page** or run an action. Site access is an optional permission, requested on first use and revocable in `about:addons`. Firefox never lets add-ons read its own pages (`about:…`), addons.mozilla.org or the built-in PDF viewer.
+A page is read only when you turn on **Page**, run an action or tick it in **Pages**; tabs you did not tick are never read, and nothing is read in the background. Site access is an optional permission, requested on first use and revocable in `about:addons`. Firefox never lets add-ons read its own pages (`about:…`), addons.mozilla.org or the built-in PDF viewer.
 
 Data only travels between your browser and the provider you chose: no Quill server, no telemetry.
 
@@ -106,20 +140,27 @@ Data only travels between your browser and the provider you chose: no Quill serv
 ```
 Quill-Firefox/
 ├── manifest.json        Manifest V3 (gecko id, sidebar_action)
-├── background.js        Event page: toolbar button → sidebar, context menus
+├── background.js        Event page: toolbar button → sidebar, context menus (built-in and custom prompts)
+├── styles.css           shared styles
 ├── core/
 │   ├── API.js           ⇐ copy of plugin/html/API.js from Quill
-│   ├── providers.js     ⇐ copy of plugin/html/providers.js from Quill
+│   ├── providers.js     provider list, including the custom OpenAI-compatible endpoint
 │   ├── compat.js        fallback shim (Firefox already has `browser.*`)
-│   ├── page.js          reads the active tab
+│   ├── page.js          reads and cleans the text of a tab
+│   ├── tabs.js          several pages: window tabs, tab group, shared text budget
+│   ├── capture.js       screenshot of the visible page, cropping
+│   ├── images.js        main images of a page, resized for vision models
+│   ├── store.js         custom prompts and conversation history (local storage)
 │   ├── markdown.js      safe Markdown renderer
 │   └── i18n.js          FR / EN strings
 ├── sidebar/             sidebar UI
 ├── options/             options page
-└── _locales/            add-on name and description
+├── images/              add-on icons
+├── _locales/            add-on name and description
+└── screenshots/         listing screenshots (not packaged)
 ```
 
-`core/API.js` and `core/providers.js` are **identical** to those of [Quill for Thunderbird](https://github.com/mikecastrodemaria/Quill) and Quill-Chrome: any fix to the provider layer must be applied to all of them.
+`core/API.js` comes from [Quill for Thunderbird](https://github.com/mikecastrodemaria/Quill). `core/API.js`, `providers.js`, `tabs.js`, `capture.js`, `images.js` and `store.js` are **identical** in Quill-Chrome, and the sidebar is the Chrome side panel with `chrome.` replaced by `browser.`: any change there must be applied to both repositories.
 
 ## Package / publish
 
@@ -152,8 +193,8 @@ Listing texts, reviewer notes and permission justifications: [STORE_LISTING.md](
 
 ### Data collection
 
-`manifest.json` declares `data_collection_permissions` (required by addons.mozilla.org): `websiteContent` and `browsingActivity`, because the text and URL of a page are sent to the AI provider you configured when you use **Page** or a quick action. Firefox shows this at install time. Privacy policy: [PRIVACY.md](PRIVACY.md).
+`manifest.json` declares `data_collection_permissions` (required by addons.mozilla.org): `websiteContent` and `browsingActivity`, because the text and URL of a page (or of the tabs ticked in **Pages**), a screenshot or page images are sent to the AI provider you configured when you ask for it. Firefox shows this at install time. Privacy policy: [PRIVACY.md](PRIVACY.md).
 
 ## License
 
-GPL-3.0 — Supersonique Studio SARL.
+GPL-3.0, Supersonique Studio SARL.
