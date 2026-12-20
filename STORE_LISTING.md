@@ -40,6 +40,7 @@ Quill lets you ask questions about the page you are reading, from the Firefox si
 
 WORK WITH THE PAGE
 • Turn on "Page" to include the current page in your question. Menus, footers and cookie banners are left out, and you see the estimated size before sending.
+• "Pages" lets you tick several open tabs and ask one question about all of them.
 • One-click actions: summarize, key points, translate, explain the selection.
 • Right-click selected text to explain or translate it.
 • Attach a screenshot of the page, or of one area, when your model can read images.
@@ -65,6 +66,7 @@ Quill vous permet de poser des questions sur la page que vous lisez, depuis la b
 
 TRAVAILLEZ AVEC LA PAGE
 • Activez « Page » pour joindre la page courante à votre question. Menus, pieds de page et bandeaux cookies sont écartés, et vous voyez la taille estimée avant l'envoi.
+• « Pages » permet de cocher plusieurs onglets ouverts et de poser une seule question sur l'ensemble.
 • Actions en un clic : résumer, points clés, traduire, expliquer la sélection.
 • Clic droit sur un texte sélectionné pour l'expliquer ou le traduire.
 • Joignez une capture de la page, ou d'une seule zone, si votre modèle sait lire les images.
@@ -111,10 +113,10 @@ Quill does not collect, store or transmit any data to its developers. API keys, 
 
 ## 3. Version
 
-**Release notes (0.2.4)** (0.2.0 was already taken on AMO, which never accepts the same version twice)
+**Release notes (0.3.0)** (0.2.0 was already taken on AMO, which never accepts the same version twice)
 
 ```
-0.2.4: your own prompts can receive the page images and appear in the right-click menu, "Images" button and right-click entry to describe the pictures of a page, custom OpenAI-compatible endpoint, your own prompts as buttons and /commands, optional local history with search and Markdown export, page screenshots for vision models, cleaner page text with a token estimate.
+0.3.0: "Pages" button to ask one question about several open tabs at once (up to 10, each read only when you tick it), your own prompts can receive the page images and appear in the right-click menu, "Images" button and right-click entry to describe the pictures of a page, custom OpenAI-compatible endpoint, your own prompts as buttons and /commands, optional local history with search and Markdown export, page screenshots for vision models, cleaner page text with a token estimate.
 ```
 
 Previous (0.1.1): first public version (0.1.0 was only an upload test), AI chat in the sidebar with 4 providers, current-page context, quick actions and context menu.
@@ -124,13 +126,13 @@ Previous (0.1.1): first public version (0.1.0 was only an upload test), AI chat 
 ```
 No account is needed to test. In the add-on options, enable "OVHcloud AI Endpoints" (works without an API key, anonymous rate-limited tier), set it as the active provider, then open the sidebar from the toolbar button. Open any article and click "Summarize".
 
-Optional checks: the camera button next to the message box attaches a screenshot of the visible page (needs a vision-capable model to be answered). The "Images" button sends the main pictures of the page to the model. Typing "/" in the message box lists the commands. The clock button opens the history, which is off until the user turns it on.
+Optional checks: the camera button next to the message box attaches a screenshot of the visible page (needs a vision-capable model to be answered). The "Images" button sends the main pictures of the page to the model. The "Pages" button lists the tabs of the window: tick two or three, close the list and ask a question about them. Typing "/" in the message box lists the commands. The clock button opens the history, which is off until the user turns it on.
 
 Source: https://github.com/mikecastrodemaria/Quill-Firefox (no minification, no build step). core/API.js and core/providers.js are shared with the Thunderbird add-on Quill.
 
 Data collection: websiteContent and browsingActivity are declared because the page text and URL, or a screenshot the user attaches, are sent to the AI provider chosen by the user, only when they turn on "Page", run an action or send a screenshot.
 
-Host access: optional <all_urls> is never granted at install. It is requested in full on first page read or screenshot, and for a single host when the user enters the URL of their own OpenAI-compatible endpoint.
+Host access: optional <all_urls> is never granted at install. It is requested in full on first page read, when several tabs are ticked in the "Pages" list, or on first screenshot, and for a single host when the user enters the URL of their own OpenAI-compatible endpoint.
 ```
 
 ## 4. Permissions — why each one is needed
@@ -140,13 +142,13 @@ Useful if the reviewer asks.
 | Permission | Why |
 |---|---|
 | `storage` | Settings, API keys, custom prompts and conversation history (`storage.local`), current conversation (`storage.session`). History is opt-in and can be deleted in the settings. |
-| `tabs` | Show the title, URL and favicon of the active tab in the sidebar and follow tab changes |
+| `tabs` | Show the title, URL and favicon of the active tab in the sidebar and follow tab changes; list the tabs of the current window when the user opens the "Pages" list |
 | `activeTab` | Read the current page, or capture its visible area on the screenshot button, after a user action |
 | `scripting` | Inject the read-only text-extraction function into the page when the user asks for it; the page is not modified |
 | `menus` | Context-menu entries: summarize the page, explain / translate the selection, describe an image, and the custom prompts the user chose to show |
 | Host: `api.anthropic.com`, `api.openai.com`, `*.ai.cloud.ovh.net` | Call the AI providers' APIs |
 | Host: `localhost`, `127.0.0.1` | Call a local Ollama server |
-| Optional host: `<all_urls>` | Requested on first use only, so the page can be read or captured without clicking the toolbar first; requested for a single host when the user enters a custom OpenAI-compatible endpoint; revocable in `about:addons` |
+| Optional host: `<all_urls>` | Requested on first use only, so the page, or the tabs ticked in the "Pages" list, can be read or captured without clicking the toolbar first; requested for a single host when the user enters a custom OpenAI-compatible endpoint; revocable in `about:addons` |
 | `data_collection_permissions`: `websiteContent`, `browsingActivity` | Page text and URL, or a screenshot the user attaches, are sent to the provider chosen by the user |
 
 ## 5. Images

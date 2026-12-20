@@ -314,3 +314,25 @@ body { position: relative; }
     border: 1px solid rgba(255, 255, 255, .5);
     background: #fff;
 }
+
+/* ---------- Several pages ---------- */
+.pages-btn { flex: none; padding: 2px 8px; font-size: 12px; }
+.pages-btn.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.pages-hint { margin: 0; }
+.pages-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+.pages-row.blocked { opacity: .55; cursor: default; }
+.pages-row.picked { border-color: var(--accent); }
+.pages-row input { flex: none; }
+.pages-text { min-width: 0; flex: 1; }
+.pages-name, .pages-host { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pages-name { font-weight: 600; }
+.pages-foot { display: flex; align-items: center; gap: 8px; }
+.pages-foot span { flex: 1; }
