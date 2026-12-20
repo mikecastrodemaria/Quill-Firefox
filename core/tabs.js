@@ -14,6 +14,16 @@ export const tabBlock = (tab) => {
 };
 
 // The tabs of the window the panel belongs to, in tab-strip order.
+// The tab group a tab belongs to, or null. Browsers without tab groups leave
+// groupId undefined, and an ungrouped tab carries -1.
+export const groupOf = (tab) => (tab && typeof tab.groupId === "number" && tab.groupId >= 0 ? tab.groupId : null);
+
+// The readable tabs that share the group of the given tab, in tab-strip order.
+export const groupTabs = (tabs, tab) => {
+    const group = groupOf(tab);
+    return group === null ? [] : tabs.filter(other => groupOf(other) === group && !tabBlock(other));
+};
+
 export const listWindowTabs = async () => {
     const tabs = await browser.tabs.query({ currentWindow: true });
     return tabs.sort((a, b) => a.index - b.index);
