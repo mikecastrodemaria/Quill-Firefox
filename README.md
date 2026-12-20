@@ -22,6 +22,7 @@ Full specification: [SPECIFICATION.md](SPECIFICATION.md). Chromium version: [Qui
 - Quick actions: Summarize, Key points, Translate, Explain selection
 - **Screenshot** button: attaches the visible part of the page, or an area you drag over it, for vision-capable models (Claude, GPT-4o, Ollama vision models...)
 - **Images** button and right-click entry on any picture: sends the main images of the page (up to 4, resized to 1024 px) to a vision-capable model, with the page text when "Page" is on
+- Custom prompts can **attach the page images** and **show in the right-click menu**: on a picture they run on that picture, on selected text they fill `{{selection}}`, elsewhere they run on the page
 - Your own prompts: each one is a button and a `/command` (type `/` in the message box), with `{{selection}}` and `{{input}}` variables
 - Right click: "Quill: summarize this page", "explain / translate the selection"
 - Options page: API keys, endpoint URLs, live model lists, connection test, FR/EN interface, limits

@@ -25,7 +25,7 @@ When you send a message, Quill sends it directly from your browser to the provid
 - your API key for that provider (as an authentication header);
 - **only when you turn on "Page" or use a quick action / context-menu entry**: the title, URL and text of the current page, or the text you selected.
 - **only when you click the screenshot button and then send a message**: an image of the visible part of the current tab, or of the area you selected in it. The browser takes the capture; nothing is injected into the page. Screenshots are never written to the conversation history.
-- **only when you click "Images" or use the "describe this image" context-menu entry**: the main images of the current page (up to 4, small icons skipped), or the image you right-clicked, resized to 1024 px. Quill downloads them on your device and sends them with your request. They are never written to the conversation history.
+- **only when you click "Images", use the "describe this image" context-menu entry, or run one of your own prompts with "Attach the page images" ticked**: the main images of the current page (up to 4, small icons skipped), or the image you right-clicked, resized to 1024 px. Quill downloads them on your device and sends them with your request. They are never written to the conversation history.
 
 Pages are never read or captured in the background. While "Page" is on, Quill reads the current page on your device to show its estimated size in tokens; that text leaves your browser only when you send a message. Site access is an optional permission that you grant on first use and can revoke at any time in `about:addons`.
 
