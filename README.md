@@ -8,8 +8,9 @@ Full specification: [SPECIFICATION.md](SPECIFICATION.md). Chromium version: [Qui
 
 | | |
 |---|---|
-| ![Ask a vision model about a screenshot](screenshots/2-screenshot.png) | ![Slash commands and custom prompts](screenshots/3-commands.png) |
-| ![Local conversation history](screenshots/4-history.png) | ![Custom provider and custom prompts in the options](screenshots/5-options.png) |
+| ![Tick several tabs, or a whole tab group, in the Pages list](screenshots/2-pages.png) | ![Summarize compares the ticked pages](screenshots/3-compare.png) |
+| ![Ask a vision model about a screenshot](screenshots/4-screenshot.png) | ![Slash commands and custom prompts](screenshots/5-commands.png) |
+| ![Local conversation history](screenshots/6-history.png) | ![Custom provider and custom prompts in the options](screenshots/7-options.png) |
 
 ## Features (v0.2)
 
