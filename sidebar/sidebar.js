@@ -164,7 +164,7 @@ const refreshActions = () => {
     document.querySelectorAll("[data-action]").forEach(b => { b.disabled = busy || restricted; });
     els.customActions.querySelectorAll("[data-prompt]").forEach((b) => {
         const p = prompts.find(x => x.id === b.dataset.prompt);
-        b.disabled = busy || (restricted && !!p && (p.usePage || needsSelection(p.prompt)));
+        b.disabled = busy || (restricted && !!p && (p.usePage || p.useImages || needsSelection(p.prompt)));
     });
 };
 
@@ -352,8 +352,11 @@ const sendSelection = (selection, promptKey, labelKey) => {
 };
 
 // Loads the images, then asks about them. items: [{ src, alt }]
-const sendImages = async (items, promptKey, labelKey, page) => {
-    if (busy) return;
+// Downloads page images for the model. items: [{ src, alt }]. Returns null when it
+// could not (the notice or the error is already shown); `again` reruns the caller
+// once the user has granted site access.
+const loadPageImages = async (items, again) => {
+    if (busy) return null;
     clearTransient();
     retry = null;
     setBusy(true);
@@ -367,22 +370,53 @@ const sendImages = async (items, promptKey, labelKey, page) => {
         const failed = items.filter(i => !loaded.some(l => l.src === i.src)).map(i => i.src);
         if (await missingAccess(failed)) {
             showNotice(t(lang, "imagesNeedAccess"), true);
-            retry = () => sendImages(items, promptKey, labelKey, page);
-            return;
+            retry = again;
+            return null;
         }
     }
-    if (!loaded.length) return addBubble({ role: "error", content: t(lang, "errImageLoad") });
+    if (!loaded.length) {
+        addBubble({ role: "error", content: t(lang, "errImageLoad") });
+        return null;
+    }
+    return loaded;
+};
+
+const imagesTag = (n) => `🖼 ${t(lang, n > 1 ? "nImages" : "oneImage", { n })}`;
+const forModel = (loaded) => loaded.map(({ mediaType, data }) => ({ mediaType, data }));
+
+// The main images of the current page, as [{ src, alt }]. Returns null after showing why not.
+const findPageImages = async (again) => {
+    const tab = await getActiveTab();
+    let items;
+    try {
+        if (isRestricted(tab?.url)) throw Object.assign(new Error("restricted"), { kind: "restricted" });
+        items = await listPageImages(tab);
+    } catch (error) {
+        pageErrorNotice(error);
+        if (error.kind === "permission") retry = again;
+        return null;
+    }
+    if (!items.length) {
+        addBubble({ role: "info", content: t(lang, "noImages") });
+        return null;
+    }
+    return items;
+};
+
+// Asks the built-in description about images. items: [{ src, alt }]
+const sendImages = async (items, promptKey, labelKey, page) => {
+    const loaded = await loadPageImages(items, () => sendImages(items, promptKey, labelKey, page));
+    if (!loaded) return;
 
     const lines = loaded.map((img, n) => `Image ${n + 1}${img.alt ? ` (alt: "${img.alt.replace(/"/g, "'")}")` : ""}`);
     // With "Page" on, the page text goes along so the model can relate images and text.
     const withText = els.include.checked && !isRestricted(page?.url);
     const context = !withText && page?.url ? `\n\n[Page: ${page.title || ""} - ${page.url}]` : "";
-    const tag = `🖼 ${t(lang, loaded.length > 1 ? "nImages" : "oneImage", { n: loaded.length })}`;
     return send(`${t(lang, withText ? `${promptKey}Text` : promptKey)}\n\n${lines.join("\n")}${context}`, {
         attachPage: withText,
         display: t(lang, labelKey),
-        tag,
-        images: loaded.map(({ mediaType, data }) => ({ mediaType, data }))
+        tag: imagesTag(loaded.length),
+        images: forModel(loaded)
     });
 };
 
@@ -399,18 +433,9 @@ const runAction = async (action) => {
     }
     if (action === "images") {
         clearTransient();
-        const tab = await getActiveTab();
-        let items;
-        try {
-            if (isRestricted(tab?.url)) throw Object.assign(new Error("restricted"), { kind: "restricted" });
-            items = await listPageImages(tab);
-        } catch (error) {
-            pageErrorNotice(error);
-            if (error.kind === "permission") retry = () => runAction(action);
-            return;
-        }
-        if (!items.length) return addBubble({ role: "info", content: t(lang, "noImages") });
-        return sendImages(items, items.length > 1 ? "pImages" : "pImage", "actImages", tab);
+        const items = await findPageImages(() => runAction(action));
+        if (!items) return;
+        return sendImages(items, items.length > 1 ? "pImages" : "pImage", "actImages", await getActiveTab());
     }
     if (action === "explain") {
         clearTransient();
@@ -429,20 +454,31 @@ const runAction = async (action) => {
 
 // ---------- Custom prompts and / commands ----------
 
-const runPrompt = async (p, input = "", restore) => {
+// given: what a right-click already provides ({ selection, src } of the clicked text or image).
+const runPrompt = async (p, input = "", restore, given = {}) => {
     clearTransient();
-    let selection = "";
-    if (needsSelection(p.prompt)) {
+    let selection = given.selection || "";
+    if (needsSelection(p.prompt) && !selection) {
         let page;
         try {
             page = await readPage(await getActiveTab(), await maxPageChars());
         } catch (error) {
             pageErrorNotice(error);
-            if (error.kind === "permission") retry = () => runPrompt(p, input, restore);
+            if (error.kind === "permission") retry = () => runPrompt(p, input, restore, given);
             return;
         }
         if (!page.selection) return addBubble({ role: "info", content: t(lang, "noSelection") });
         selection = page.selection;
+    }
+    // "Attach the page images": the clicked image, or else the main images of the page.
+    let images;
+    if (p.useImages) {
+        const again = () => runPrompt(p, input, restore, { ...given, selection });
+        const items = given.src ? [{ src: given.src, alt: "" }] : await findPageImages(again);
+        if (!items) return;
+        const loaded = await loadPageImages(items, again);
+        if (!loaded) return;
+        images = forModel(loaded);
     }
     const label = p.label || `/${p.trigger}`;
     const shown = [input, selection].filter(Boolean).join("\n");
@@ -450,7 +486,9 @@ const runPrompt = async (p, input = "", restore) => {
     return send(fillTemplate(p.prompt, { input, selection }), {
         attachPage: !!p.usePage,
         display: excerpt ? `${label}\n${excerpt}` : label,
-        restore
+        restore,
+        images,
+        tag: images ? imagesTag(images.length) : ""
     });
 };
 
@@ -754,6 +792,10 @@ const handlePending = async (req) => {
     await browser.storage.session.remove("pendingRequest");
     await updatePage();
     if (req.action === "summarize") return runAction("summarize");
+    if (req.action === "prompt") {
+        const p = prompts.find(x => x.id === req.promptId);
+        return p ? runPrompt(p, "", undefined, { selection: req.text, src: req.src }) : undefined;
+    }
     if (req.action === "image" && req.src) return sendImages([{ src: req.src, alt: "" }], "pImage", "actImage", currentTab);
     if (req.action === "explain" && req.text) return sendSelection(req.text, "pExplain", "actExplain");
     if (req.action === "translate" && req.text) return sendSelection(req.text, "pTranslateSel", "actTranslate");
