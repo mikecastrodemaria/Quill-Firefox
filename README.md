@@ -21,6 +21,7 @@ Full specification: [SPECIFICATION.md](SPECIFICATION.md). Chromium version: [Qui
 - Page text is cleaned first: menus, footers, sidebars, cookie banners and hidden elements are left out; headings and lists are kept as light Markdown
 - Quick actions: Summarize, Key points, Translate, Explain selection
 - **Screenshot** button: attaches the visible part of the page, or an area you drag over it, for vision-capable models (Claude, GPT-4o, Ollama vision models...)
+- **Images** button and right-click entry on any picture: sends the main images of the page (up to 4, resized to 1024 px) to a vision-capable model, with the page text when "Page" is on
 - Your own prompts: each one is a button and a `/command` (type `/` in the message box), with `{{selection}}` and `{{input}}` variables
 - Right click: "Quill: summarize this page", "explain / translate the selection"
 - Options page: API keys, endpoint URLs, live model lists, connection test, FR/EN interface, limits
