@@ -185,9 +185,29 @@ Produces `web-ext-artifacts/quill-firefox-<version>.xpi`. Release Firefox only a
 4. Mozilla validates and signs the add-on (usually a few minutes); the signed `.xpi` is downloaded into `web-ext-artifacts/`.
 5. Install it in any Firefox ≥ 140: drag the `.xpi` onto a Firefox window, or `about:addons` → ⚙ → **Install Add-on From File…**.
 
-Use `--channel listed` instead to publish on addons.mozilla.org (requires a listing and a privacy policy).
+**This command does not update the public listing on addons.mozilla.org.** It also uses up the version number: a version signed as `unlisted` can't be submitted again as `listed`. To publish an update for everyone, use the next section.
 
-### Publish on addons.mozilla.org
+### Signed and listed on AMO
+
+This is the command that updates the [public listing](https://addons.mozilla.org/firefox/addon/quill-ai-sidebar/).
+
+1. Bump `version` in `manifest.json` to a number never sent to AMO, on either channel.
+2. Update the release notes in [STORE_LISTING.md](STORE_LISTING.md), then copy them, with the notes to reviewer, into `web-ext-artifacts/amo-metadata.json` (git-ignored):
+   ```json
+   {
+     "version": {
+       "release_notes": { "en-US": "…" },
+       "approval_notes": "…"
+     }
+   }
+   ```
+3. Set `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET` as above, then run:
+   ```powershell
+   npx web-ext sign --source-dir . --channel listed --amo-metadata web-ext-artifacts/amo-metadata.json --approval-timeout 0 --ignore-files "*.md" ".gitignore" "screenshots" "screenshots/**"
+   ```
+4. `--approval-timeout 0` submits without waiting for the review, so no `.xpi` is downloaded. Follow the review in the [Developer Hub](https://addons.mozilla.org/developers/addon/quill-ai-sidebar/versions); the listing changes once Mozilla approves the version.
+
+### Listing texts
 
 Listing texts, reviewer notes and permission justifications: [STORE_LISTING.md](STORE_LISTING.md). Privacy policy: [PRIVACY.md](PRIVACY.md).
 
