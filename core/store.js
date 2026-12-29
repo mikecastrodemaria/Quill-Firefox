@@ -136,7 +136,9 @@ export const toMarkdown = (conv, { you = "You", assistant = "Quill" } = {}) => {
             if (m.tag) lines.push("", `_${m.tag}_`);
             if (m.images?.length || m.imageDropped) lines.push("", "_[screenshot]_");
         } else {
-            lines.push(`## ${assistant}`, "", String(m.content));
+            lines.push(`## ${assistant}`, "");
+            if (m.steps?.length) lines.push(`_${m.steps.map(s => s.label || s.name).join(" → ")}_`, "");
+            lines.push(String(m.content));
         }
         lines.push("");
     }

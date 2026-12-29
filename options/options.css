@@ -40,3 +40,6 @@ section > p { margin: 0 0 8px; }
 .history-row { margin-top: 10px; }
 
 .prompt-opts { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.agent-sites { margin-top: 12px; }
+#agent-sites .row { margin-top: 6px; }
+#agent-sites .site { flex: 1; min-width: 0; overflow-wrap: anywhere; }

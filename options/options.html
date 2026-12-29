@@ -60,6 +60,19 @@
         </section>
 
         <section>
+            <h2 data-i18n="optAgent">Agent mode</h2>
+            <div class="card">
+                <label class="check"><input type="checkbox" id="agent-enabled"> <span data-i18n="optAgentEnable">Show the Agent switch</span></label>
+                <p class="hint muted small" data-i18n="optAgentHelp"></p>
+                <div class="field agent-sites">
+                    <label data-i18n="optAgentSites">Sites where Quill acts without asking</label>
+                    <p class="hint muted small" data-i18n="optAgentSitesHelp"></p>
+                    <div id="agent-sites"></div>
+                </div>
+            </div>
+        </section>
+
+        <section>
             <h2 data-i18n="optHistory">History</h2>
             <div class="card">
                 <label class="check"><input type="checkbox" id="keep-history"> <span data-i18n="optKeepHistory">Keep my conversations on this device</span></label>
