@@ -2,9 +2,10 @@
 
 import '../core/compat.js';
 import { fetchResponse } from '../core/API.js';
+import { AGENT_RULES, agentTools, createSession, runAgent } from '../core/agent.js';
 import { PROVIDERS, loadProviderState, getActiveProviderConfig, menuModels, setActiveModel } from '../core/providers.js';
 import { getLanguage, t, applyI18n, formatError, PAGE_RULES } from '../core/i18n.js';
-import { getActiveTab, isRestricted, readPage, requestPageAccess, formatPage, estimateTokens, formatTokens } from '../core/page.js';
+import { getActiveTab, isRestricted, readPage, requestPageAccess, formatPage, estimateTokens, formatTokens, hostOf } from '../core/page.js';
 import { renderMarkdown } from '../core/markdown.js';
 import { newId, loadPrompts, usablePrompts, needsSelection, fillTemplate, isHistoryOn, titleOf,
     loadThread, saveThread, deleteThread, searchThreads, toMarkdown, withoutImages } from '../core/store.js';
@@ -44,7 +45,9 @@ const els = {
     pages: $("pages"),
     pagesList: $("pages-list"),
     pagesTotal: $("pages-total"),
-    pagesAccess: $("pages-access")
+    pagesAccess: $("pages-access"),
+    agentBar: $("agent-bar"),
+    agentOn: $("agent-on")
 };
 
 let lang = "en";
@@ -64,6 +67,7 @@ let slashItems = [];       // commands currently listed in the / menu
 let slashIndex = 0;
 let pendingImage = null;   // screenshot waiting to go with the next message
 let shot = null;           // capture being cropped: { url, crop }
+let stopper = null;        // AbortController of the agent run in progress
 
 // ---------- Rendering ----------
 
@@ -91,11 +95,40 @@ const copyText = async (text, button) => {
     setTimeout(() => { button.textContent = t(lang, "copy"); }, 1200);
 };
 
+// What the agent did, one line per step. Steps: [{ name, status, detail }].
+const stepLabel = (step) => {
+    const label = t(lang, `tool_${step.name}`);
+    return `${label === `tool_${step.name}` ? step.name : label}${step.detail ? ` · ${step.detail}` : ""}`;
+};
+
+const renderSteps = (box, steps, open = true) => {
+    box.textContent = "";
+    if (!steps.length) return;
+    const details = document.createElement("details");
+    details.open = open;
+    const summary = document.createElement("summary");
+    summary.textContent = t(lang, steps.length > 1 ? "agentSteps" : "agentOneStep", { n: steps.length });
+    details.appendChild(summary);
+    for (const step of steps) {
+        const line = document.createElement("div");
+        line.className = `step ${step.status}`;
+        line.textContent = step.label || stepLabel(step);
+        details.appendChild(line);
+    }
+    box.appendChild(details);
+};
+
 const addBubble = (m) => {
     const div = document.createElement("div");
     div.className = `msg ${m.role}`;
     if (m.role === "assistant") {
         setMarkdown(div, m.content);
+        if (m.steps?.length) {
+            const box = document.createElement("div");
+            box.className = "steps";
+            renderSteps(box, m.steps, false);
+            div.prepend(box);
+        }
         const copy = document.createElement("button");
         copy.className = "copy-btn";
         copy.textContent = t(lang, "copy");
@@ -177,7 +210,11 @@ const refreshActions = () => {
 
 const setBusy = (value) => {
     busy = value;
-    els.send.disabled = value;
+    // During an agent run the send button stops it.
+    els.send.disabled = value && !stopper;
+    els.send.classList.toggle("stop", !!(value && stopper));
+    els.send.title = t(lang, value && stopper ? "stop" : "send");
+    els.agentOn.disabled = value;
     els.capture.disabled = value;
     els.pagesBtn.disabled = value;
     refreshActions();
@@ -379,6 +416,63 @@ const maxPageChars = async () => {
     return parseInt(maxPageChars, 10) || DEFAULT_PAGE_CHARS;
 };
 
+// ---------- Agent mode ----------
+
+const agentActive = () => !els.agentBar.hidden && els.agentOn.checked;
+
+const refreshAgent = async () => {
+    const { agentEnabled, agentOn } = await browser.storage.local.get(["agentEnabled", "agentOn"]);
+    els.agentBar.hidden = !agentEnabled;
+    els.agentOn.checked = !!agentEnabled && !!agentOn;
+};
+
+// A question the user answers with buttons, shown in the conversation.
+// buttons: [{ label, value, primary, onClick }]. onClick runs directly in the
+// click handler (permission requests need that) and may return a promise whose
+// value replaces `value`. Resolves to null when the run is stopped.
+const ask = (text, buttons, signal) => new Promise((resolve) => {
+    const card = document.createElement("div");
+    card.className = "msg ask";
+    const label = document.createElement("div");
+    label.textContent = text;
+    const row = document.createElement("div");
+    row.className = "ask-row";
+    const finish = (value) => { card.remove(); signal?.removeEventListener("abort", onAbort); resolve(value); };
+    const onAbort = () => finish(null);
+    signal?.addEventListener("abort", onAbort);
+    for (const b of buttons) {
+        const button = document.createElement("button");
+        button.className = `btn small-btn${b.primary ? " primary" : ""}`;
+        button.textContent = b.label;
+        button.dataset.answer = String(b.value);
+        button.addEventListener("click", () => {
+            const result = b.onClick ? b.onClick() : b.value;
+            Promise.resolve(result).then(finish, () => finish(b.value));
+        });
+        row.appendChild(button);
+    }
+    card.append(label, row);
+    els.messages.appendChild(card);
+    scrollDown();
+});
+
+// Site access for one tab, asked in the conversation. Only that site is requested.
+const askSiteAccess = (tab, signal) => {
+    let origin;
+    try { origin = `${new URL(tab.url).origin}/*`; } catch { return Promise.resolve(false); }
+    return ask(t(lang, "agentAccess", { host: hostOf(tab.url) }), [
+        { label: t(lang, "allow"), value: true, primary: true, onClick: () => browser.permissions.request({ origins: [origin] }) },
+        { label: t(lang, "refuse"), value: false }
+    ], signal).then(Boolean);
+};
+
+// The tabs an agent run may touch: the current tab first, then the ticked ones.
+const agentScope = async () => {
+    const active = await getActiveTab();
+    const tabs = (await listWindowTabs()).filter(tab => picked.includes(tab.id) && tab.id !== active?.id);
+    return active ? [active, ...tabs] : tabs;
+};
+
 // ---------- Sending ----------
 
 const systemPrompt = () => `${t(lang, "system")}\n\n${PAGE_RULES[lang] || PAGE_RULES.en}`;
@@ -461,10 +555,33 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
     scrollDown();
 
     let config = {};
+    const agent = agentActive();
     try {
         config = await getActiveProviderConfig();
-        const reply = await fetchResponse(config, [{ role: "system", content: systemPrompt() }, ...conv.messages]);
-        const assistantMsg = { role: "assistant", content: reply };
+        let assistantMsg;
+        if (agent) {
+            stopper = new AbortController();
+            setBusy(true);
+            const signal = stopper.signal;
+            const stepsBox = document.createElement("div");
+            stepsBox.className = "steps";
+            pending.prepend(stepsBox);
+            const session = createSession({
+                scope: agentScope,
+                askAccess: (tab) => askSiteAccess(tab, signal),
+                maxChars: await maxPageChars()
+            });
+            const result = await runAgent({
+                config, session, signal,
+                tools: agentTools(),
+                messages: [{ role: "system", content: `${systemPrompt()}\n\n${AGENT_RULES}` }, ...conv.messages],
+                onSteps: (steps) => { renderSteps(stepsBox, steps); scrollDown(); }
+            });
+            assistantMsg = { role: "assistant", content: result.text || t(lang, result.limit ? "agentLimit" : "agentStopped"), steps: keptSteps(result.steps) };
+        } else {
+            const reply = await fetchResponse(config, [{ role: "system", content: systemPrompt() }, ...conv.messages]);
+            assistantMsg = { role: "assistant", content: reply };
+        }
         conv.messages.push(assistantMsg);
         pending.remove();
         addBubble(assistantMsg);
@@ -472,6 +589,16 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
     } catch (error) {
         console.error("Quill:", error);
         error.hasKey = !!config.apiKey;
+        // An agent run that already did something is kept: its steps cannot be undone.
+        if (error.steps?.length) {
+            const assistantMsg = { role: "assistant", content: t(lang, error.kind === "stopped" ? "agentStopped" : "agentInterrupted"), steps: keptSteps(error.steps) };
+            conv.messages.push(assistantMsg);
+            pending.remove();
+            addBubble(assistantMsg);
+            if (error.kind !== "stopped") addBubble({ role: "error", content: formatError(lang, error, config.label) });
+            await saveConv();
+            return;
+        }
         // Roll the failed turn back so it can simply be sent again.
         conv.messages.pop();
         conv.pageSent = previousPage;
@@ -481,12 +608,17 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
         if (image) setPendingImage(image);
         let message = formatError(lang, error, config.label);
         if ((image || images?.length) && error.kind === "http") message += ` ${t(lang, "errVision")}`;
-        addBubble({ role: "error", content: message });
+        else if (agent && error.kind === "http") message += ` ${t(lang, "errTools")}`;
+        addBubble({ role: error.kind === "stopped" ? "info" : "error", content: message });
     } finally {
+        stopper = null;
         setBusy(false);
         els.input.focus();
     }
 };
+
+// What is kept of a step once the run is over: its label and how it ended.
+const keptSteps = (steps) => steps.map(step => ({ name: step.name, status: step.status === "running" ? "failed" : step.status, label: stepLabel(step) }));
 
 const sendSelection = (selection, promptKey, labelKey) => {
     const excerpt = selection.length > 140 ? `${selection.slice(0, 140)}…` : selection;
@@ -664,7 +796,7 @@ const parseCommand = (text) => {
 };
 
 const submit = () => {
-    if (busy) return;
+    if (busy) return stopper?.abort();
     const text = els.input.value;
     const parsed = parseCommand(text);
     hideSlash();
@@ -973,7 +1105,7 @@ const init = async () => {
     els.include.checked = !!includePage;
 
     renderAll();
-    await Promise.all([refreshProviders(), updatePage()]);
+    await Promise.all([refreshProviders(), updatePage(), refreshAgent()]);
     await refreshPrompts();
 
     els.send.addEventListener("click", submit);
@@ -981,9 +1113,10 @@ const init = async () => {
         if (slashKey(e)) return;
         if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
-            submit();
+            if (!busy) submit();      // Enter never stops a run: only the button does
         }
     });
+    els.agentOn.addEventListener("change", () => browser.storage.local.set({ agentOn: els.agentOn.checked }));
     els.input.addEventListener("input", () => { autosize(); updateSlash(); });
     els.input.addEventListener("blur", hideSlash);
     initCropper();
@@ -1057,6 +1190,7 @@ const init = async () => {
             if (changes.language) location.reload();
             else if (changes.providers || changes.activeProvider) refreshProviders();
             if (changes.customPrompts) refreshPrompts();
+            if (changes.agentEnabled || changes.agentOn) refreshAgent();
             if (changes.historyIndex && !els.history.hidden) renderHistory();
         }
     });

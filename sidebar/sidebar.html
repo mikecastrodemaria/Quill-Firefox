@@ -58,6 +58,15 @@
 
     <main id="messages" class="messages" aria-live="polite"></main>
 
+    <div id="agent-bar" class="agent-bar" hidden>
+        <label class="switch" data-i18n-title="agentTitle">
+            <input type="checkbox" id="agent-on">
+            <span class="slider" aria-hidden="true"></span>
+            <span class="small" data-i18n="agent">Agent</span>
+        </label>
+        <span class="muted small agent-hint" data-i18n="agentHint"></span>
+    </div>
+
     <footer class="composer">
         <div id="slash-menu" class="slash-menu" role="listbox" hidden></div>
         <div id="attachment" class="attachment" hidden>

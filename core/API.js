@@ -7,7 +7,7 @@ import { PROVIDERS, OLLAMA_DEFAULT_URL, OVH_DEFAULT_URL } from './providers.js';
 const GENERATE_TIMEOUT = 180000;
 const LIST_TIMEOUT = 10000;
 
-// kind: auth | rate | network | timeout | empty | http | nokey | nourl | nomodel
+// kind: auth | rate | network | timeout | empty | http | nokey | nourl | nomodel | stopped
 export class QuillError extends Error {
     constructor(kind, provider, detail = "", status = 0) {
         super(detail || kind);
@@ -19,17 +19,23 @@ export class QuillError extends Error {
 
 const trimUrl = (url, fallback) => (url || fallback).trim().replace(/\/+$/, "");
 
-const request = async (provider, url, options = {}, timeout = GENERATE_TIMEOUT) => {
+// stop: an AbortSignal the caller owns (the Stop button of an agent run).
+const request = async (provider, url, options = {}, timeout = GENERATE_TIMEOUT, stop = null) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
+    const onStop = () => controller.abort();
+    if (stop?.aborted) throw new QuillError("stopped", provider);
+    stop?.addEventListener("abort", onStop);
     let response;
     try {
         response = await fetch(url, { ...options, signal: controller.signal });
     } catch (error) {
+        if (stop?.aborted) throw new QuillError("stopped", provider);
         if (error.name === "AbortError") throw new QuillError("timeout", provider);
         throw new QuillError("network", provider, error.message);
     } finally {
         clearTimeout(timer);
+        stop?.removeEventListener("abort", onStop);
     }
 
     if (!response.ok) {
@@ -66,6 +72,72 @@ const anthropicHeaders = (apiKey) => ({
 // ============ MESSAGES ============
 // A message may carry images: [{ mediaType, data }] with base64 data.
 // Each API family has its own way of attaching them.
+//
+// Agent runs add two shapes, the same for every provider:
+//   { role: "assistant", content, calls: [{ id, name, args }] }   the model asks for tools
+//   { role: "tool", callId, name, content }                        what a tool answered
+// and each API family writes them its own way too.
+
+const anthropicTurn = (m) => {
+    if (m.role === "tool") {
+        return { role: "user", content: [{ type: "tool_result", tool_use_id: m.callId, content: m.content }] };
+    }
+    if (m.calls?.length) {
+        const blocks = m.content ? [{ type: "text", text: m.content }] : [];
+        for (const c of m.calls) blocks.push({ type: "tool_use", id: c.id, name: c.name, input: c.args || {} });
+        return { role: "assistant", content: blocks };
+    }
+    return anthropicMessage(m);
+};
+
+// Anthropic wants the results of one round of tool calls in a single user message.
+const anthropicMessages = (messages) => {
+    const out = [];
+    for (const m of messages) {
+        const turn = anthropicTurn(m);
+        const last = out[out.length - 1];
+        if (m.role === "tool" && last?.toolResults) last.content.push(...turn.content);
+        else out.push(m.role === "tool" ? Object.assign(turn, { toolResults: true }) : turn);
+    }
+    return out.map(({ role, content }) => ({ role, content }));
+};
+
+const openAITurn = (m) => {
+    if (m.role === "tool") return { role: "tool", tool_call_id: m.callId, content: m.content };
+    if (m.calls?.length) {
+        return {
+            role: "assistant",
+            content: m.content || null,
+            tool_calls: m.calls.map(c => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args || {}) } }))
+        };
+    }
+    return openAIMessage(m);
+};
+
+const ollamaTurn = (m) => {
+    if (m.role === "tool") return { role: "tool", tool_name: m.name, content: m.content };
+    if (m.calls?.length) {
+        return {
+            role: "assistant",
+            content: m.content || "",
+            tool_calls: m.calls.map(c => ({ function: { name: c.name, arguments: c.args || {} } }))
+        };
+    }
+    return ollamaMessage(m);
+};
+
+// tools: [{ name, description, parameters }] with a JSON Schema in parameters.
+const functionTools = (tools) => tools.map(tool => ({
+    type: "function",
+    function: { name: tool.name, description: tool.description, parameters: tool.parameters }
+}));
+
+// Models do not always send valid JSON arguments; a broken call still gets an
+// answer from the tool ("unknown argument"), which lets the model try again.
+const parseArgs = (value) => {
+    if (value && typeof value === "object") return value;
+    try { return JSON.parse(value || "{}") || {}; } catch { return {}; }
+};
 
 const anthropicMessage = ({ role, content, images }) => (images?.length ? {
     role,
@@ -89,52 +161,72 @@ const ollamaMessage = ({ role, content, images }) => (images?.length
 
 // ============ GENERATION ============
 
-const generateAnthropic = async ({ apiKey, model, maxTokens }, messages) => {
+// Every generate* returns { text, calls }: calls is empty unless tools were offered.
+const generateAnthropic = async ({ apiKey, model, maxTokens, stop }, messages, tools) => {
     const system = messages.filter(m => m.role === "system").map(m => m.content).join("\n\n");
     const body = {
         model,
         max_tokens: maxTokens > 0 ? maxTokens : 4096,
-        messages: messages.filter(m => m.role !== "system").map(anthropicMessage)
+        messages: anthropicMessages(messages.filter(m => m.role !== "system"))
     };
     if (system) body.system = system;
+    if (tools?.length) {
+        body.tools = tools.map(tool => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }));
+    }
 
     const data = await request("anthropic", "https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: anthropicHeaders(apiKey),
         body: JSON.stringify(body)
-    });
-    return (data.content || []).filter(b => b.type === "text").map(b => b.text).join("");
+    }, GENERATE_TIMEOUT, stop);
+    const blocks = data.content || [];
+    return {
+        text: blocks.filter(b => b.type === "text").map(b => b.text).join(""),
+        calls: blocks.filter(b => b.type === "tool_use").map(b => ({ id: b.id, name: b.name, args: b.input || {} }))
+    };
 };
 
 // tokenParam differs: OpenAI's recent models only accept max_completion_tokens,
 // while most OpenAI-compatible servers (OVHcloud, vLLM...) expect max_tokens.
-const generateOpenAICompatible = async (provider, baseUrl, tokenParam, { apiKey, model, maxTokens }, messages) => {
-    const body = { model, messages: messages.map(openAIMessage) };
+const generateOpenAICompatible = async (provider, baseUrl, tokenParam, { apiKey, model, maxTokens, stop }, messages, tools) => {
+    const body = { model, messages: messages.map(openAITurn) };
     if (maxTokens > 0) body[tokenParam] = maxTokens;
+    if (tools?.length) body.tools = functionTools(tools);
 
     const data = await request(provider, `${baseUrl}/chat/completions`, {
         method: "POST",
         headers: jsonHeaders(apiKey),
         body: JSON.stringify(body)
-    });
-    return data.choices?.[0]?.message?.content;
+    }, GENERATE_TIMEOUT, stop);
+    const message = data.choices?.[0]?.message || {};
+    return {
+        text: message.content,
+        calls: (message.tool_calls || []).filter(c => c.function?.name).map((c, n) => ({
+            id: c.id || `call_${n}`, name: c.function.name, args: parseArgs(c.function.arguments)
+        }))
+    };
 };
 
-const generateOllama = async ({ url, model }, messages) => {
+const generateOllama = async ({ url, model, stop }, messages, tools) => {
+    const body = { model, messages: messages.map(ollamaTurn), stream: false };
+    if (tools?.length) body.tools = functionTools(tools);
     const data = await request("ollama", `${trimUrl(url, OLLAMA_DEFAULT_URL)}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            model,
-            messages: messages.map(ollamaMessage),
-            stream: false
-        })
-    });
-    return data.message?.content;
+        body: JSON.stringify(body)
+    }, GENERATE_TIMEOUT, stop);
+    return {
+        text: data.message?.content,
+        calls: (data.message?.tool_calls || []).filter(c => c.function?.name).map((c, n) => ({
+            id: `call_${n}`, name: c.function.name, args: parseArgs(c.function.arguments)
+        }))
+    };
 };
 
-// config comes from getActiveProviderConfig() in providers.js
-export const fetchResponse = async (config, messages) => {
+// One model turn. config comes from getActiveProviderConfig() in providers.js,
+// plus an optional `stop` AbortSignal. With tools, the model may answer with
+// calls instead of (or along with) text: returns { text, calls }.
+export const fetchTurn = async (config, messages, tools = []) => {
     const { provider } = config;
     if (!PROVIDERS[provider]) throw new QuillError("http", provider, `Unknown provider: ${provider}`);
     if (!PROVIDERS[provider].noKey && !PROVIDERS[provider].keyOptional && !config.apiKey) {
@@ -146,23 +238,26 @@ export const fetchResponse = async (config, messages) => {
         if (!config.model) throw new QuillError("nomodel", provider);
     }
 
-    let text;
+    let turn;
     if (provider === "anthropic") {
-        text = await generateAnthropic(config, messages);
+        turn = await generateAnthropic(config, messages, tools);
     } else if (provider === "ollama") {
-        text = await generateOllama(config, messages);
+        turn = await generateOllama(config, messages, tools);
     } else if (provider === "ovh") {
-        text = await generateOpenAICompatible("ovh", trimUrl(config.url, OVH_DEFAULT_URL), "max_tokens", config, messages);
+        turn = await generateOpenAICompatible("ovh", trimUrl(config.url, OVH_DEFAULT_URL), "max_tokens", config, messages, tools);
     } else if (provider === "custom") {
-        text = await generateOpenAICompatible("custom", trimUrl(config.url, ""), "max_tokens", config, messages);
+        turn = await generateOpenAICompatible("custom", trimUrl(config.url, ""), "max_tokens", config, messages, tools);
     } else {
-        text = await generateOpenAICompatible("openai", "https://api.openai.com/v1", "max_completion_tokens", config, messages);
+        turn = await generateOpenAICompatible("openai", "https://api.openai.com/v1", "max_completion_tokens", config, messages, tools);
     }
 
-    text = cleanText(text);
-    if (!text) throw new QuillError("empty", provider);
-    return text;
+    const text = cleanText(turn.text);
+    if (!text && !turn.calls.length) throw new QuillError("empty", provider);
+    return { text, calls: turn.calls };
 };
+
+// A plain chat turn: the text of the answer.
+export const fetchResponse = async (config, messages) => (await fetchTurn(config, messages)).text;
 
 // ============ MODEL LISTS ============
 // Each returns [{ id, name }] and throws a QuillError on failure.

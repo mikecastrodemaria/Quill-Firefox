@@ -329,6 +329,18 @@ const initPrompts = async () => {
     if (location.hash === "#prompts") $("prompts").scrollIntoView();
 };
 
+// ---------- Agent mode ----------
+
+const initAgent = async () => {
+    const box = $("agent-enabled");
+    box.checked = !!(await browser.storage.local.get(["agentEnabled"])).agentEnabled;
+    box.addEventListener("change", async () => {
+        // Hiding the switch also turns the mode off.
+        await browser.storage.local.set(box.checked ? { agentEnabled: true } : { agentEnabled: false, agentOn: false });
+        flashSaved();
+    });
+};
+
 // ---------- History ----------
 
 const initHistory = async () => {
@@ -392,7 +404,7 @@ const init = async () => {
     const container = $("providers");
     PROVIDER_IDS.forEach(id => container.appendChild(renderProvider(id)));
     renderActive();
-    await Promise.all([initPrompts(), initHistory()]);
+    await Promise.all([initPrompts(), initHistory(), initAgent()]);
 
     // Keep in sync when the side panel switches provider.
     browser.storage.onChanged.addListener((changes, area) => {
