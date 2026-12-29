@@ -466,6 +466,24 @@ const askSiteAccess = (tab, signal) => {
     ], signal).then(Boolean);
 };
 
+// A click, a typing or a choice the model wants to make: the user decides.
+// action: { type, kind, name, text, submit, tab }
+const confirmAction = async (action, signal) => {
+    const kind = t(lang, `kind_${action.kind}`);
+    const vars = {
+        what: action.name ? `${kind} « ${action.name} »` : kind,
+        host: hostOf(action.tab.url),
+        text: action.text.length > 200 ? `${action.text.slice(0, 200)}…` : action.text
+    };
+    const key = action.type === "click" ? "agentConfirmClick" : action.type === "select" ? "agentConfirmSelect"
+        : action.submit ? "agentConfirmTypeSubmit" : "agentConfirmType";
+    const answer = await ask(t(lang, key, vars), [
+        { label: t(lang, "allow"), value: "allow", primary: true },
+        { label: t(lang, "refuse"), value: "refuse" }
+    ], signal);
+    return answer === "allow";
+};
+
 // The tabs an agent run may touch: the current tab first, then the ticked ones.
 const agentScope = async () => {
     const active = await getActiveTab();
@@ -569,6 +587,7 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
             const session = createSession({
                 scope: agentScope,
                 askAccess: (tab) => askSiteAccess(tab, signal),
+                confirm: (action) => confirmAction(action, signal),
                 maxChars: await maxPageChars()
             });
             const result = await runAgent({
