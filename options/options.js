@@ -4,7 +4,10 @@ import '../core/compat.js';
 import { fetchProviderModels, testProvider } from '../core/API.js';
 import { PROVIDERS, PROVIDER_IDS, loadProviderState, menuModels, setActiveProvider } from '../core/providers.js';
 import { getLanguage, t, applyI18n, formatError, LANGUAGES } from '../core/i18n.js';
+import { renderHelp } from '../core/help.js';
+import { settingsToJson, settingsFromJson } from '../core/backup.js';
 import { newId, loadPrompts, savePrompts, normalizeTrigger, RESERVED_TRIGGERS,
+    usablePrompts, promptsToJson, promptsFromJson, samePrompt,
     isHistoryOn, loadIndex, clearHistory } from '../core/store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -217,10 +220,14 @@ const renderProvider = (id) => {
     renderMenu();
 
     const status = q(".p-status");
-    const setStatus = (text, kind = "") => { status.textContent = text; status.className = `p-status small ${kind}`; };
+    const setStatus = (text, kind = "", help = null) => {
+        status.textContent = text;
+        status.className = `p-status small ${kind}`;
+        q(".p-help").replaceChildren(...(help ? [help] : []));
+    };
     const fail = (error) => {
         error.hasKey = !!cfg.apiKey;
-        setStatus(formatError(lang, error, def.short), "err");
+        setStatus(formatError(lang, error, def.short), "err", renderHelp(lang, error));
     };
 
     const loadBtn = q(".p-load");
@@ -315,6 +322,66 @@ const renderPrompt = (p) => {
     return node;
 };
 
+const downloadJson = (name, json) => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    link.download = `${name}-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+
+// A button that opens the file picker of a hidden input.
+const filePicker = (button, input, onFile) => {
+    button.addEventListener("click", () => input.click());
+    input.addEventListener("change", async () => {
+        if (input.files[0]) await onFile(input.files[0]);
+        input.value = "";   // the same file can be chosen again
+    });
+};
+
+const promptStatus = (key, vars = {}, kind = "ok") => {
+    $("prompt-status").textContent = t(lang, key, vars);
+    $("prompt-status").className = `p-status small ${kind}`;
+};
+
+const exportPrompts = () => {
+    const n = usablePrompts(prompts).length;
+    if (!n) return promptStatus("optPromptExportNone", {}, "err");
+    downloadJson("quill-prompts", promptsToJson(prompts));
+    promptStatus("optPromptExported", { n });
+};
+
+// Adds to the prompts already there: none is replaced or removed.
+const importPrompts = async (file) => {
+    let found;
+    try {
+        found = promptsFromJson(await file.text());
+    } catch (error) {
+        console.warn("Quill: prompt import", error);
+        return promptStatus("optPromptImportBad", {}, "err");
+    }
+    const before = prompts;
+    prompts = [...prompts];
+    const added = [];
+    for (const p of found) {
+        if (prompts.some(x => samePrompt(x, p))) continue;
+        const entry = { ...p, id: newId(), trigger: uniqueTrigger(p.trigger || p.label, null) || uniqueTrigger("prompt", null) };
+        prompts.push(entry);
+        added.push(entry);
+    }
+    try {
+        if (added.length) await persistPrompts();
+    } catch (error) {
+        console.error("Quill: prompt import", error);
+        prompts = before;
+        return promptStatus("optPromptImportFull", {}, "err");
+    }
+    added.forEach(p => $("prompt-list").appendChild(renderPrompt(p)));
+    promptStatus("optPromptImported", { n: added.length, d: found.length - added.length });
+};
+
 const initPrompts = async () => {
     prompts = await loadPrompts();
     const list = $("prompt-list");
@@ -326,6 +393,8 @@ const initPrompts = async () => {
         list.appendChild(node);
         node.querySelector(".q-label").focus();
     });
+    $("prompt-export").addEventListener("click", exportPrompts);
+    filePicker($("prompt-import"), $("prompt-file"), importPrompts);
     if (location.hash === "#prompts") $("prompts").scrollIntoView();
 };
 
@@ -389,6 +458,70 @@ const initHistory = async () => {
     await showCount();
 };
 
+// ---------- Settings file ----------
+
+const backupStatus = (text, kind = "ok") => {
+    $("backup-status").textContent = text;
+    $("backup-status").className = `p-status small ${kind}`;
+};
+
+const exportSettings = async () => {
+    const stored = await browser.storage.local.get(["includePage", "maxPageChars"]);
+    const withKeys = $("backup-keys").checked;
+    downloadJson(withKeys ? "quill-settings-with-keys" : "quill-settings", settingsToJson({
+        ...stored,
+        providers: state.providers,
+        activeProvider: state.active,
+        language: lang,
+        maxTokens: state.maxTokens,
+        agentEnabled: $("agent-enabled").checked,
+        keepHistory: $("keep-history").checked
+    }, withKeys));
+    backupStatus(t(lang, withKeys ? "optBackupExportedKeys" : "optBackupExported"));
+};
+
+const importSettings = async (file) => {
+    let change;
+    try {
+        change = settingsFromJson(await file.text(), state.providers);
+    } catch (error) {
+        // Not the error itself: a parse error may quote a key.
+        console.warn("Quill: settings import refused", error.name);
+        return backupStatus(t(lang, "optBackupBad"), "err");
+    }
+    // The answer length is a fixed list here.
+    if (![...$("max-tokens").options].some(o => o.value === String(change.set.maxTokens))) delete change.set.maxTokens;
+    if (!confirm(t(lang, "optBackupConfirm", { n: change.keys }))) return;
+    // First in memory: this page reacts to the new active provider as soon as it is stored.
+    const before = state.providers;
+    state.providers = change.set.providers;
+    try {
+        await browser.storage.local.set(change.set);
+    } catch (error) {
+        state.providers = before;
+        console.error("Quill: settings import", error);
+        return backupStatus(t(lang, "optBackupFail"), "err");
+    }
+    sessionStorage.setItem("imported", JSON.stringify({ keys: change.keys, keptUrls: change.keptUrls }));
+    location.reload();
+};
+
+const initBackup = () => {
+    $("backup-keys").checked = false;
+    $("backup-keys").addEventListener("change", () => { $("backup-warning").hidden = !$("backup-keys").checked; });
+    $("backup-export").addEventListener("click", exportSettings);
+    filePicker($("backup-import"), $("backup-file"), importSettings);
+
+    // The page was just reloaded by an import: say how it went.
+    const done = JSON.parse(sessionStorage.getItem("imported") || "null");
+    if (!done) return;
+    sessionStorage.removeItem("imported");
+    let text = t(lang, "optBackupImported", { n: done.keys });
+    if (done.keptUrls.length) text += ` ${t(lang, "optBackupKeptUrl", { p: done.keptUrls.map(id => PROVIDERS[id].short).join(", ") })}`;
+    backupStatus(text);
+    $("backup").scrollIntoView();
+};
+
 const init = async () => {
     lang = await getLanguage();
     applyI18n(lang);
@@ -436,6 +569,7 @@ const init = async () => {
     PROVIDER_IDS.forEach(id => container.appendChild(renderProvider(id)));
     renderActive();
     await Promise.all([initPrompts(), initHistory(), initAgent()]);
+    initBackup();
 
     // Keep in sync when the side panel switches provider.
     browser.storage.onChanged.addListener((changes, area) => {

@@ -43,3 +43,11 @@ section > p { margin: 0 0 8px; }
 .agent-sites { margin-top: 12px; }
 #agent-sites .row { margin-top: 6px; }
 #agent-sites .site { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.prompt-tools { flex-wrap: wrap; }
+#prompt-status { margin: 8px 0 0; }
+#prompt-status:empty { display: none; }
+.backup-keys { margin-top: 10px; }
+.warning { color: var(--danger); }
+.backup-tools { margin-top: 10px; }
+#backup-status { margin: 8px 0 0; }
+#backup-status:empty { display: none; }

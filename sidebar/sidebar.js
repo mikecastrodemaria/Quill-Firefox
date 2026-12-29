@@ -5,6 +5,7 @@ import { fetchResponse } from '../core/API.js';
 import { AGENT_RULES, agentTools, agentGroupTabs, createSession, runAgent } from '../core/agent.js';
 import { PROVIDERS, loadProviderState, getActiveProviderConfig, menuModels, setActiveModel } from '../core/providers.js';
 import { getLanguage, t, applyI18n, formatError, PAGE_RULES } from '../core/i18n.js';
+import { renderHelp } from '../core/help.js';
 import { getActiveTab, isRestricted, readPage, requestPageAccess, formatPage, estimateTokens, formatTokens, hostOf } from '../core/page.js';
 import { renderMarkdown } from '../core/markdown.js';
 import { newId, loadPrompts, usablePrompts, needsSelection, fillTemplate, isHistoryOn, titleOf,
@@ -138,6 +139,7 @@ const addBubble = (m) => {
         setMarkdown(div, m.content);
     } else {
         div.textContent = m.display ?? m.content;
+        if (m.help) div.appendChild(m.help);
         // Page images show as small thumbnails, a screenshot as one larger picture.
         const pageCount = m.pageImages || 0;
         let thumbs = null;
@@ -631,7 +633,7 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
             conv.messages.push(assistantMsg);
             pending.remove();
             addBubble(assistantMsg);
-            if (error.kind !== "stopped") addBubble({ role: "error", content: formatError(lang, error, config.label) });
+            if (error.kind !== "stopped") addBubble({ role: "error", content: formatError(lang, error, config.label), help: renderHelp(lang, error) });
             await saveConv();
             return;
         }
@@ -645,7 +647,7 @@ const send = async (text, { attachPage = els.include.checked, display, tag = "",
         let message = formatError(lang, error, config.label);
         if ((image || images?.length) && error.kind === "http") message += ` ${t(lang, "errVision")}`;
         else if (agent && error.kind === "http") message += ` ${t(lang, "errTools")}`;
-        addBubble({ role: error.kind === "stopped" ? "info" : "error", content: message });
+        addBubble({ role: error.kind === "stopped" ? "info" : "error", content: message, help: renderHelp(lang, error) });
     } finally {
         stopper = null;
         setBusy(false);

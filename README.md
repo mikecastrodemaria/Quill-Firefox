@@ -44,6 +44,7 @@ Full specification: [SPECIFICATION.md](SPECIFICATION.md). Chromium version: [Qui
 
 - Each prompt is a button and a `/command` (type `/` in the message box), with `{{selection}}` and `{{input}}` variables
 - A prompt can **attach the page** (or the pages ticked in Pages), **attach the page images**, and **show in the right-click menu**
+- **Export** and **Import** in the options: move your prompts between Chrome and Firefox, or keep a copy. Importing adds to your prompts and replaces none
 
 **Right-click menu**
 
@@ -53,6 +54,7 @@ Full specification: [SPECIFICATION.md](SPECIFICATION.md). Chromium version: [Qui
 **Options page**
 
 - API keys, endpoint URLs, live model lists, connection test, language, answer and page size limits, custom prompts, history on/off and clearing
+- **Settings file**: export and import the options to move to another browser or computer. API keys are left out unless you tick the box, because they are written in plain text
 
 Requires **Firefox 140 or later** (desktop), the first version with Firefox's built-in data collection consent.
 
@@ -119,11 +121,16 @@ npx web-ext lint --source-dir . --ignore-files "*.md" "screenshots" "screenshots
 
 ### Ollama
 
-Ollama rejects requests from extensions by default. Start it with:
+Ollama needs no API key, but it rejects requests from extensions by default. When that happens, Quill shows the steps for your system, both in the sidebar and with **Test connection** in the options. On Windows:
 
-```powershell
-$env:OLLAMA_ORIGINS = "moz-extension://*"; ollama serve
-```
+1. Run this in PowerShell (it covers Chrome and Firefox, and replaces any value `OLLAMA_ORIGINS` already has):
+
+   ```powershell
+   setx OLLAMA_ORIGINS "chrome-extension://*,moz-extension://*"
+   ```
+
+2. Right click the Ollama icon near the clock, choose **Quit Ollama**, then start it again from the Start menu.
+3. Try again in Quill.
 
 ## Page access
 
@@ -159,6 +166,8 @@ Quill-Firefox/
 │   ├── images.js        main images of a page, resized for vision models
 │   ├── store.js         custom prompts and conversation history (local storage)
 │   ├── markdown.js      safe Markdown renderer
+│   ├── help.js          step by step help shown under some errors
+│   ├── backup.js        settings file: export, checked import
 │   └── i18n.js          FR / EN strings
 ├── sidebar/             sidebar UI
 ├── options/             options page
@@ -167,7 +176,7 @@ Quill-Firefox/
 └── screenshots/         listing screenshots (not packaged)
 ```
 
-`core/API.js` comes from [Quill for Thunderbird](https://github.com/mikecastrodemaria/Quill). `core/API.js`, `providers.js`, `agent.js`, `tabs.js`, `capture.js`, `images.js` and `store.js` are **identical** in Quill-Chrome, and the sidebar is the Chrome side panel with `chrome.` replaced by `browser.`: any change there must be applied to both repositories.
+`core/API.js` comes from [Quill for Thunderbird](https://github.com/mikecastrodemaria/Quill). `core/API.js`, `providers.js`, `agent.js`, `tabs.js`, `capture.js`, `images.js`, `store.js`, `help.js` and `backup.js` are **identical** in Quill-Chrome, and the sidebar is the Chrome side panel with `chrome.` replaced by `browser.`: any change there must be applied to both repositories.
 
 ## Package / publish
 
