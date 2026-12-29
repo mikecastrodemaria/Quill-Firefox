@@ -15,7 +15,8 @@ Quill is a browser add-on published by Supersonique Studio SARL. It has no serve
 - **Settings** (enabled providers, API keys, endpoint URLs, models, language, limits) are stored locally with the browser's `storage.local` API. They never leave your device except as described below.
 - **The current conversation** is kept in `storage.session` and is deleted when the browser closes.
 - **Conversation history** is off by default. If you turn it on, conversations are kept in `storage.local`, on your device only, so you can reopen them after a restart. They hold what the conversation contained, including the text of any page you attached, and are never uploaded. You can delete a conversation from the history list, delete everything in the settings, or turn history off again. At most 50 conversations are kept; the oldest ones are removed first.
-- **Custom prompts** you write are stored locally with the settings.
+- **Custom prompts** you write are stored locally with the settings. "Export" writes them to a file on your device, and "Import" reads one you choose; neither sends anything.
+- **Settings file**: "Export settings" writes your options to a file on your device. API keys are left out unless you tick "Include my API keys"; they are then readable by anyone who opens the file.
 - **Agent mode** is off by default. The sites where you answered "Always on this site" are stored locally with the settings; the options page lists them and lets you remove each one.
 
 ## Data sent to the AI provider you choose

@@ -56,7 +56,14 @@
             <h2 data-i18n="optPrompts">Custom prompts</h2>
             <p class="muted small" data-i18n="optPromptsHelp"></p>
             <div id="prompt-list"></div>
-            <button id="prompt-add" class="btn" data-i18n="optPromptAdd">Add a prompt</button>
+            <div class="row prompt-tools">
+                <button id="prompt-add" class="btn" data-i18n="optPromptAdd">Add a prompt</button>
+                <button id="prompt-export" class="btn" data-i18n="optPromptExport">Export</button>
+                <button id="prompt-import" class="btn" data-i18n="optPromptImport">Import</button>
+                <input type="file" id="prompt-file" accept=".json,application/json" hidden>
+            </div>
+            <p id="prompt-status" class="p-status small" role="status"></p>
+            <p class="hint muted small" data-i18n="optPromptFileHelp"></p>
         </section>
 
         <section>
@@ -81,6 +88,21 @@
                     <button id="history-clear" class="btn" data-i18n="optHistoryClear">Delete all history</button>
                     <span id="history-count" class="muted small"></span>
                 </div>
+            </div>
+        </section>
+
+        <section id="backup">
+            <h2 data-i18n="optBackup">Settings file</h2>
+            <div class="card">
+                <p class="hint muted small" data-i18n="optBackupHelp"></p>
+                <label class="check backup-keys"><input type="checkbox" id="backup-keys" autocomplete="off"> <span data-i18n="optBackupKeys">Include my API keys</span></label>
+                <p id="backup-warning" class="hint small warning" data-i18n="optBackupWarning" hidden></p>
+                <div class="row prompt-tools backup-tools">
+                    <button id="backup-export" class="btn" data-i18n="optBackupExport">Export settings</button>
+                    <button id="backup-import" class="btn" data-i18n="optBackupImport">Import settings</button>
+                    <input type="file" id="backup-file" accept=".json,application/json" hidden>
+                </div>
+                <p id="backup-status" class="p-status small" role="status"></p>
             </div>
         </section>
     </div>
@@ -141,6 +163,7 @@
                     <button class="btn p-test" data-i18n="optTest">Test connection</button>
                     <span class="p-status small"></span>
                 </div>
+                <div class="p-help"></div>
             </div>
         </div>
     </template>

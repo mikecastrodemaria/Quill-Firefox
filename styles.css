@@ -92,3 +92,22 @@ input[type="text"], input[type="password"], input[type="number"], select, textar
     vertical-align: middle;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Step by step help under an error */
+.help { margin-top: 8px; color: var(--text); font-size: 13px; line-height: 1.45; }
+.help ol { margin: 0; padding-left: 20px; }
+.help li + li { margin-top: 6px; }
+.help p { margin: 8px 0 0; }
+.help-command { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.help-command code {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 8px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    user-select: all;
+}
+.help-command .btn { flex: none; }

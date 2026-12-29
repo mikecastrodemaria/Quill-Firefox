@@ -166,7 +166,7 @@ Priorities: **P0** = v0.1 (MVP), **P1** = v0.2–v0.5, **P2** = v1.0+.
 ### 5.3 Compatibility
 
 - **NF-20** Firefox ≥ 140 (built-in data collection consent; MV3 with `scripting`, `storage.session`, `optional_host_permissions`).
-- **NF-21** Ollama requires `OLLAMA_ORIGINS=moz-extension://*` (documented).
+- **NF-21** Ollama requires `OLLAMA_ORIGINS=moz-extension://*`. When it blocks the add-on, the sidebar and "Test connection" say so and show the steps for the user's system.
 
 ### 5.4 Accessibility / UX
 
@@ -192,6 +192,8 @@ Quill-Firefox/
 │   ├── API.js               Anthropic / OpenAI / OVHcloud / Ollama calls
 │   ├── page.js              Reads the active tab (scripting.executeScript)
 │   ├── markdown.js          Safe Markdown renderer
+│   ├── help.js              Step by step help shown under some errors
+│   ├── backup.js            Settings file: export, checked import
 │   └── i18n.js              FR / EN strings
 ├── sidebar/                 Sidebar UI (chat + context)
 ├── options/                 Settings page

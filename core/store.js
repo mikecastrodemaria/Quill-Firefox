@@ -40,6 +40,36 @@ export const fillTemplate = (prompt, { input = "", selection = "" } = {}) => {
     return text.trim();
 };
 
+// ============ PROMPT FILES ============
+// { format: "quill-prompts", version: 1, prompts: [...] }, the same in every Quill,
+// so prompts move between browsers. Nothing else of the settings goes in the file.
+
+const PROMPT_FORMAT = "quill-prompts";
+const promptFields = (p) => ({
+    trigger: normalizeTrigger(p.trigger),
+    label: String(p.label ?? "").trim().slice(0, 100),
+    prompt: String(p.prompt ?? ""),
+    usePage: p.usePage === true,
+    useImages: p.useImages === true,
+    inMenu: p.inMenu === true
+});
+
+export const promptsToJson = (prompts) => JSON.stringify(
+    { format: PROMPT_FORMAT, version: 1, prompts: usablePrompts(prompts).map(promptFields) }, null, 2);
+
+// The prompts of a file, reduced to the known fields. Throws when it is not a prompt file.
+export const promptsFromJson = (text) => {
+    const data = JSON.parse(text);
+    if (data?.format !== PROMPT_FORMAT || !Array.isArray(data.prompts)) throw new Error("Not a Quill prompt file");
+    return data.prompts.filter(p => p && typeof p === "object").map(promptFields).filter(p => p.prompt.trim());
+};
+
+// Same button, same text, same options: importing it again would only duplicate it.
+export const samePrompt = (a, b) => {
+    const key = (p) => { const { trigger, ...rest } = promptFields(p); return JSON.stringify(rest); };
+    return key(a) === key(b);
+};
+
 // ============ HISTORY ============
 // One storage key per conversation, plus a light index for the list.
 

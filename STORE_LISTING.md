@@ -131,20 +131,21 @@ Quill does not collect, store or transmit any data to its developers. API keys, 
 
 ## 3. Version
 
-**Release notes (0.4.2)** (AMO never accepts the same version number twice, even for a deleted version)
+**Release notes (0.4.3)** (AMO never accepts the same version number twice, even for a deleted version)
 
 ```
-0.4.2: agent mode, off by default. Turn it on in the options and the model can read your tabs by itself, then click, type, choose in a list or open pages for you. Every action is shown first, with the element outlined in the page, and waits for your approval. Password and payment fields are never filled.
+0.4.3: when Ollama blocks browser extensions or asks you to sign in, Quill now says so and shows what to do, step by step, with the command to copy. "Test connection" detects the block too. Your own prompts can now be exported to a file and imported again, in Chrome or Firefox. So can your settings, with your API keys only if you ask for them.
 ```
 
 French:
 
 ```
-0.4.2 : mode agent, désactivé par défaut. Activez-le dans les options et le modèle peut lire vos onglets par lui-même, puis cliquer, saisir, choisir dans une liste ou ouvrir des pages à votre place. Chaque action vous est montrée avant, avec l'élément encadré dans la page, et attend votre accord. Les champs de mot de passe et de paiement ne sont jamais remplis.
+0.4.3 : quand Ollama bloque les extensions ou demande une connexion, Quill le dit et montre quoi faire, étape par étape, avec la commande à copier. « Tester la connexion » détecte aussi ce blocage. Vos prompts personnalisés peuvent être exportés dans un fichier puis importés, dans Chrome ou Firefox. Vos réglages aussi, avec vos clés API uniquement si vous le demandez.
 ```
 
 Earlier versions, one line each:
 
+- 0.4.2: agent mode, off by default: the model reads your tabs, clicks, types and opens pages, each action waiting for your approval.
 - 0.3.4: several models per provider in the menu at the top, to switch model in one click.
 - 0.3.3: same code as 0.3.2, new number for the listed AMO release.
 - 0.3.2: "Pages" button to ask one question about several open tabs at once (up to 10, each read only when you tick it), with one click to select the tab group of the current page.

@@ -8,6 +8,7 @@ const GENERATE_TIMEOUT = 180000;
 const LIST_TIMEOUT = 10000;
 
 // kind: auth | rate | network | timeout | empty | http | nokey | nourl | nomodel | stopped
+//       origin | signin (Ollama only)
 export class QuillError extends Error {
     constructor(kind, provider, detail = "", status = 0) {
         super(detail || kind);
@@ -16,6 +17,16 @@ export class QuillError extends Error {
         this.status = status;
     }
 }
+
+// Ollama has no API key. An empty 403 is its refusal of the extension's origin
+// (OLLAMA_ORIGINS); "unauthorized" means a cloud model without a signed-in account.
+const refusalKind = (provider, status, detail) => {
+    if (status === 429) return "rate";
+    if (status !== 401 && status !== 403) return "http";
+    if (provider !== "ollama") return "auth";
+    if (status === 403 && !detail.trim()) return "origin";
+    return /^unauthorized$/i.test(detail.trim()) ? "signin" : "http";
+};
 
 const trimUrl = (url, fallback) => (url || fallback).trim().replace(/\/+$/, "");
 
@@ -46,9 +57,7 @@ const request = async (provider, url, options = {}, timeout = GENERATE_TIMEOUT, 
             detail = (typeof err === "string" ? err : err?.message) || json.message || detail;
         } catch { /* plain text body */ }
         detail = String(detail).slice(0, 300);
-        const kind = response.status === 401 || response.status === 403 ? "auth"
-            : response.status === 429 ? "rate" : "http";
-        throw new QuillError(kind, provider, detail, response.status);
+        throw new QuillError(refusalKind(provider, response.status, detail), provider, detail, response.status);
     }
     return response.json();
 };
@@ -354,6 +363,21 @@ export const testProvider = async (provider, config) => {
     if (provider === "custom") return testCustom(config);
 
     const models = await fetchProviderModels(provider, config);
+
+    // Chrome sends no Origin header with the GET above, so Ollama answers it even
+    // when it blocks extensions. A POST carries it; /api/show does not load the model.
+    if (provider === "ollama") {
+        try {
+            await request("ollama", `${trimUrl(config.url, OLLAMA_DEFAULT_URL)}/api/show`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ model: config.model })
+            }, LIST_TIMEOUT);
+        } catch (error) {
+            // Anything else (model not installed yet...) does not concern the connection.
+            if (error.kind === "origin" || error.kind === "signin") throw error;
+        }
+    }
 
     // OVHcloud's model list is public, so only a real (1-token) call proves the key.
     if (provider === "ovh" && config.apiKey) {
