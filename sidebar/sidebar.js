@@ -2,7 +2,7 @@
 
 import '../core/compat.js';
 import { fetchResponse } from '../core/API.js';
-import { AGENT_RULES, agentTools, createSession, runAgent } from '../core/agent.js';
+import { AGENT_RULES, agentTools, agentGroupTabs, createSession, runAgent } from '../core/agent.js';
 import { PROVIDERS, loadProviderState, getActiveProviderConfig, menuModels, setActiveModel } from '../core/providers.js';
 import { getLanguage, t, applyI18n, formatError, PAGE_RULES } from '../core/i18n.js';
 import { getActiveTab, isRestricted, readPage, requestPageAccess, formatPage, estimateTokens, formatTokens, hostOf } from '../core/page.js';
@@ -214,7 +214,6 @@ const setBusy = (value) => {
     els.send.disabled = value && !stopper;
     els.send.classList.toggle("stop", !!(value && stopper));
     els.send.title = t(lang, value && stopper ? "stop" : "send");
-    els.agentOn.disabled = value;
     els.capture.disabled = value;
     els.pagesBtn.disabled = value;
     refreshActions();
@@ -468,26 +467,44 @@ const askSiteAccess = (tab, signal) => {
 
 // A click, a typing or a choice the model wants to make: the user decides.
 // action: { type, kind, name, text, submit, tab }
+// Loading a page is judged on the site it goes to, anything else on the site it happens on.
 const confirmAction = async (action, signal) => {
-    const kind = t(lang, `kind_${action.kind}`);
-    const vars = {
-        what: action.name ? `${kind} « ${action.name} »` : kind,
-        host: hostOf(action.tab.url),
-        text: action.text.length > 200 ? `${action.text.slice(0, 200)}…` : action.text
-    };
-    const key = action.type === "click" ? "agentConfirmClick" : action.type === "select" ? "agentConfirmSelect"
-        : action.submit ? "agentConfirmTypeSubmit" : "agentConfirmType";
-    const answer = await ask(t(lang, key, vars), [
+    const loads = action.type === "open" || action.type === "navigate";
+    const site = originOf(loads ? action.url : action.tab.url);
+    if (site && (await trustedSites()).includes(site)) return true;
+
+    let text;
+    if (loads) {
+        text = t(lang, action.type === "open" ? "agentConfirmOpen" : "agentConfirmNavigate", { url: action.url.length > 120 ? `${action.url.slice(0, 120)}…` : action.url });
+    } else {
+        const kind = t(lang, `kind_${action.kind}`);
+        const key = action.type === "click" ? "agentConfirmClick" : action.type === "select" ? "agentConfirmSelect"
+            : action.submit ? "agentConfirmTypeSubmit" : "agentConfirmType";
+        text = t(lang, key, {
+            what: action.name ? `${kind} « ${action.name} »` : kind,
+            host: hostOf(action.tab.url),
+            text: action.text.length > 200 ? `${action.text.slice(0, 200)}…` : action.text
+        });
+    }
+    const buttons = [
         { label: t(lang, "allow"), value: "allow", primary: true },
         { label: t(lang, "refuse"), value: "refuse" }
-    ], signal);
-    return answer === "allow";
+    ];
+    if (site) buttons.splice(1, 0, { label: t(lang, "always"), value: "always" });
+    const answer = await ask(text, buttons, signal);
+    if (answer === "always") await browser.storage.local.set({ agentSites: [...new Set([...await trustedSites(), site])] });
+    return answer === "allow" || answer === "always";
 };
 
-// The tabs an agent run may touch: the current tab first, then the ticked ones.
+const originOf = (url) => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.origin : ""; } catch { return ""; } };
+const trustedSites = async () => (await browser.storage.local.get(["agentSites"])).agentSites || [];
+
+// The tabs an agent run may touch: the current tab first, then the ticked ones
+// and those of the window's "Quill" tab group.
 const agentScope = async () => {
     const active = await getActiveTab();
-    const tabs = (await listWindowTabs()).filter(tab => picked.includes(tab.id) && tab.id !== active?.id);
+    const grouped = active ? (await agentGroupTabs(active.windowId)).map(tab => tab.id) : [];
+    const tabs = (await listWindowTabs()).filter(tab => (picked.includes(tab.id) || grouped.includes(tab.id)) && tab.id !== active?.id);
     return active ? [active, ...tabs] : tabs;
 };
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "author": "Supersonique Studio SARL",
@@ -55,7 +55,7 @@
       "description": "__MSG_actionTitle__"
     }
   },
-  "permissions": ["storage", "tabs", "activeTab", "scripting", "menus"],
+  "permissions": ["storage", "tabs", "tabGroups", "activeTab", "scripting", "menus"],
   "host_permissions": [
     "https://api.anthropic.com/*",
     "https://api.openai.com/*",

@@ -19,6 +19,7 @@ export const AGENT_RULES = `You can work on the user's browser tabs with tools. 
 - If a tool fails, read its message: do not repeat the same call unchanged.
 - To click or type, call list_elements first: it gives each element a ref number. Refs change when the page changes, so list again after a click that loads something.
 - Every click, typing or choice is shown to the user, who may refuse it. If they refuse, do not retry: ask what they want instead.
+- open_tab and navigate load a page; the user confirms them too. Only http and https addresses work. Tabs you open are gathered in a tab group named "Quill".
 - Never enter passwords, payment card numbers or security codes. Tell the user to fill those fields themselves.
 - When you are done, answer the user in plain text and say briefly what you did.`;
 
@@ -102,7 +103,77 @@ const ACT_TOOLS = [
     }
 ];
 
-export const agentTools = () => [...READ_TOOLS, ...ACT_TOOLS];
+const URL_ARG = { type: "string", description: "Full address, starting with https:// or http://." };
+
+const NAV_TOOLS = [
+    {
+        name: "open_tab",
+        description: "Open an address in a new tab and work on it from now on. The user confirms first.",
+        parameters: { type: "object", properties: { url: URL_ARG }, required: ["url"] }
+    },
+    {
+        name: "navigate",
+        description: "Load an address in the tab you are working on, replacing its page. The user confirms first.",
+        parameters: { type: "object", properties: { url: URL_ARG }, required: ["url"] }
+    }
+];
+
+export const agentTools = () => [...READ_TOOLS, ...ACT_TOOLS, ...NAV_TOOLS];
+
+// ---------- The "Quill" tab group ----------
+// Tabs the agent opens are gathered in one group per window, so the user sees
+// where it works. Every tab of that group is in scope: dragging a tab into the
+// group hands it over, dragging it out takes it back.
+
+const GROUP_TITLE = "Quill";
+const canGroup = () => typeof browser.tabs.group === "function";
+
+const storedGroups = async () => (await browser.storage.session.get(["agentGroups"])).agentGroups || {};
+
+// The tabs of the window's Quill group, in tab-strip order ([] when there is none).
+export const agentGroupTabs = async (windowId) => {
+    if (!canGroup()) return [];
+    const groupId = (await storedGroups())[windowId];
+    if (typeof groupId !== "number") return [];
+    const tabs = await browser.tabs.query({ windowId });
+    return tabs.filter(tab => tab.groupId === groupId).sort((a, b) => a.index - b.index);
+};
+
+const addToGroup = async (tab) => {
+    if (!canGroup()) return;
+    try {
+        const groups = await storedGroups();
+        const alive = (await agentGroupTabs(tab.windowId)).length > 0;
+        if (alive) {
+            await browser.tabs.group({ tabIds: [tab.id], groupId: groups[tab.windowId] });
+            return;
+        }
+        const groupId = await browser.tabs.group({ tabIds: [tab.id], createProperties: { windowId: tab.windowId } });
+        await browser.storage.session.set({ agentGroups: { ...groups, [tab.windowId]: groupId } });
+        await browser.tabGroups?.update(groupId, { title: GROUP_TITLE, color: "orange" });
+    } catch (error) {
+        console.warn("Quill: tab not grouped", error);      // grouping is a comfort, never a blocker
+    }
+};
+
+const LOAD_TIMEOUT = 15000;
+
+// Resolves with the tab once it has finished loading (or after the timeout).
+const loaded = async (tabId) => {
+    const until = Date.now() + LOAD_TIMEOUT;
+    for (;;) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+        const tab = await browser.tabs.get(tabId);
+        if (tab.status === "complete" || Date.now() > until) return tab;
+    }
+};
+
+const webUrl = (value) => {
+    try {
+        const url = new URL(String(value || "").trim());
+        return /^https?:$/.test(url.protocol) ? url.href : "";
+    } catch { return ""; }
+};
 
 // ---------- Functions that run inside the web page ----------
 // Each one is injected on its own: keep them self-contained (no closures).
@@ -244,13 +315,21 @@ function quillAct(ref, action, value, submit) {
 
     if (action === "mark") {
         el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-        const box = el.getBoundingClientRect();
         const mark = document.createElement("div");
         mark.id = MARK;
-        mark.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;` +
-            `left:${box.left - 4}px;top:${box.top - 4}px;width:${box.width + 8}px;height:${box.height + 8}px;` +
-            `border:3px solid #f59e0b;border-radius:6px;box-shadow:0 0 0 4px rgba(245,158,11,.35);`;
+        mark.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;" +
+            "border:3px solid #f59e0b;border-radius:6px;box-shadow:0 0 0 4px rgba(245,158,11,.35);";
+        // The outline follows the element if the page scrolls or reflows while the user decides.
+        const place = () => {
+            const box = el.getBoundingClientRect();
+            mark.style.left = `${box.left - 4}px`;
+            mark.style.top = `${box.top - 4}px`;
+            mark.style.width = `${box.width + 8}px`;
+            mark.style.height = `${box.height + 8}px`;
+        };
+        place();
         document.documentElement.appendChild(mark);
+        const timer = setInterval(() => { if (mark.isConnected && el.isConnected) place(); else { clearInterval(timer); mark.remove(); } }, 150);
         return { kind, name, secret, editable, disabled: !!el.disabled, isSelect: tag === "select" };
     }
     if (el.disabled) return { error: "disabled" };
@@ -332,14 +411,21 @@ const pageBlock = (tab, text) => `<page_content tab="${tab.id}" url="${tab.url}"
  * A session keeps what a run needs between two tool calls.
  *   scope():      the tabs the agent may touch (current tab first)
  *   askAccess(tab): asks the user for access to the tab's site; resolves to true when granted
- *   confirm(action): shows { type, kind, name, text, submit, tab } to the user; resolves to true to go on
+ *   confirm(action): shows the action to the user; resolves to true to go on. An action is
+ *                 { type: click | type | select, kind, name, text, submit, tab } or { type: open | navigate, url, tab }
  *   maxChars:     size limit of a page read
  */
 export const createSession = ({ scope, askAccess, confirm, maxChars }) => {
-    const state = { tabId: null };
+    // opened: tabs this run created, in scope even where the browser has no tab groups.
+    const state = { tabId: null, opened: new Set() };
 
     const tabs = async () => {
         const list = await scope();
+        for (const id of state.opened) {
+            if (list.some(tab => tab.id === id)) continue;
+            const tab = await browser.tabs.get(id).catch(() => null);
+            if (tab) list.push(tab); else state.opened.delete(id);
+        }
         if (!list.some(tab => tab.id === state.tabId)) state.tabId = list[0]?.id ?? null;
         return list;
     };
@@ -411,7 +497,30 @@ export const createSession = ({ scope, askAccess, confirm, maxChars }) => {
         return done(did + moved, what(info));
     };
 
+    // Loads an address, in a new tab or in the working one, once the user agreed.
+    const load = async (type, value) => {
+        const url = webUrl(value);
+        if (!url) return fail("Give a full http or https address.");
+        const current = (await tabs()).find(tab => tab.id === state.tabId) || null;
+        if (type === "navigate" && !current) return fail("There is no tab to work on. Use open_tab.");
+        if (!await confirm({ type, url, tab: current })) return fail("The user refused this action. Do not retry it: ask them what they want.", url);
+        let tab;
+        if (type === "open") {
+            tab = await browser.tabs.create({ url, active: true, ...(current ? { windowId: current.windowId, index: current.index + 1 } : {}) });
+            await addToGroup(tab);
+            state.opened.add(tab.id);
+        } else {
+            tab = await browser.tabs.update(current.id, { url, active: true });
+        }
+        state.tabId = tab.id;
+        tab = await loaded(tab.id);
+        return done(`${type === "open" ? "Opened in a new tab" : "Loaded"} (tab ${tab.id}): ${tab.title || ""} | ${tab.url}. Call read_page or list_elements to see it.`, hostOf(tab.url));
+    };
+
     const tools = {
+        open_tab: ({ url }) => load("open", url),
+        navigate: ({ url }) => load("navigate", url),
+
         async list_elements({ filter }) {
             const tab = await target();
             const found = await onTab(tab, () => inject(tab, quillElements, [filter || "", ELEMENTS_MAX]));

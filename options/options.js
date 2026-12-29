@@ -339,6 +339,37 @@ const initAgent = async () => {
         await browser.storage.local.set(box.checked ? { agentEnabled: true } : { agentEnabled: false, agentOn: false });
         flashSaved();
     });
+
+    const list = $("agent-sites");
+    const showSites = async () => {
+        const sites = (await browser.storage.local.get(["agentSites"])).agentSites || [];
+        list.textContent = "";
+        if (!sites.length) {
+            const none = document.createElement("p");
+            none.className = "muted small";
+            none.textContent = t(lang, "optAgentSitesNone");
+            list.appendChild(none);
+        }
+        for (const site of sites) {
+            const row = document.createElement("div");
+            row.className = "row";
+            const name = document.createElement("span");
+            name.className = "site";
+            name.textContent = site;
+            const remove = document.createElement("button");
+            remove.className = "btn";
+            remove.textContent = t(lang, "optAgentSiteRemove");
+            remove.addEventListener("click", async () => {
+                const now = (await browser.storage.local.get(["agentSites"])).agentSites || [];
+                await browser.storage.local.set({ agentSites: now.filter(s => s !== site) });
+                flashSaved();
+            });
+            row.append(name, remove);
+            list.appendChild(row);
+        }
+    };
+    await showSites();
+    browser.storage.onChanged.addListener((changes, area) => { if (area === "local" && changes.agentSites) showSites(); });
 };
 
 // ---------- History ----------
