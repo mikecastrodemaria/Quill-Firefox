@@ -144,3 +144,23 @@ export const setActiveProvider = async (id) => {
     if (!PROVIDERS[id]) return;
     await browser.storage.local.set({ activeProvider: id });
 };
+
+// The models one provider offers in the panel menu: those ticked in the
+// options, and always the one in use. The stored order is kept, so the menu
+// does not reshuffle when the user switches.
+export const menuModels = (cfg) => {
+    const list = Array.isArray(cfg.models) ? cfg.models.filter(Boolean) : [];
+    const all = cfg.model && !list.includes(cfg.model) ? [cfg.model, ...list] : list;
+    return [...new Set(all)];
+};
+
+// Switch provider and model in one go, from the panel menu.
+export const setActiveModel = async (id, model) => {
+    if (!PROVIDERS[id]) return;
+    const providers = normalizeProviders(await browser.storage.local.get(STORAGE_KEYS));
+    if (model && providers[id].model !== model) {
+        providers[id].models = menuModels(providers[id]);   // the model being left stays in the menu
+        providers[id].model = model;
+    }
+    await browser.storage.local.set({ activeProvider: id, providers });
+};

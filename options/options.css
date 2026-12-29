@@ -26,6 +26,9 @@ section > p { margin: 0 0 8px; }
 .provider-head { display: flex; align-items: center; justify-content: space-between; }
 .provider-body { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .provider:not(.on) .provider-body { display: none; }
+.p-menu-list { display: flex; flex-direction: column; gap: 4px; max-height: 170px; overflow-y: auto; margin: 6px 0 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.p-menu-list .check { overflow-wrap: anywhere; }
+.p-menu-list .check input:disabled + span { font-weight: 600; }
 .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .p-status.ok { color: var(--ok); }
 .p-status.err { color: var(--danger); }

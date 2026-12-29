@@ -2,7 +2,7 @@
 
 import '../core/compat.js';
 import { fetchProviderModels, testProvider } from '../core/API.js';
-import { PROVIDERS, PROVIDER_IDS, loadProviderState, setActiveProvider } from '../core/providers.js';
+import { PROVIDERS, PROVIDER_IDS, loadProviderState, menuModels, setActiveProvider } from '../core/providers.js';
 import { getLanguage, t, applyI18n, formatError, LANGUAGES } from '../core/i18n.js';
 import { newId, loadPrompts, savePrompts, normalizeTrigger, RESERVED_TRIGGERS,
     isHistoryOn, loadIndex, clearHistory } from '../core/store.js';
@@ -133,6 +133,56 @@ const renderProvider = (id) => {
 
     const model = q(".p-model");
     let showModels;
+
+    // Models offered in the panel menu: tick boxes over every model we know of.
+    let known = def.models.map(m => m.id);
+    const menuList = q(".p-menu-list");
+    const renderMenu = () => {
+        const inMenu = menuModels(cfg);
+        const ids = [...new Set([...inMenu, ...known])];
+        known = ids;   // a model that gets unticked stays in sight, ready to be ticked again
+        q(".p-menu-label").textContent = t(lang, "optMenu", { n: inMenu.length });
+        menuList.textContent = "";
+        for (const mid of ids) {
+            const row = document.createElement("label");
+            row.className = "check";
+            const box = document.createElement("input");
+            box.type = "checkbox";
+            box.checked = inMenu.includes(mid);
+            box.disabled = mid === cfg.model;   // the model in use is always listed
+            box.addEventListener("change", () => {
+                const next = menuModels(cfg).filter(x => x !== mid);
+                if (box.checked) next.push(mid);
+                cfg.models = next;
+                saveProviders();
+                renderMenu();
+            });
+            const name = document.createElement("span");
+            name.textContent = mid === cfg.model ? `${mid} (${t(lang, "optMenuCurrent")})` : mid;
+            row.append(box, name);
+            menuList.appendChild(row);
+        }
+        q(".p-menu-field").hidden = !ids.length && !def.freeModel;
+    };
+    const setModel = (value) => {
+        // With a menu already set up, the model being replaced stays in it.
+        if (Array.isArray(cfg.models) && cfg.models.length) cfg.models = menuModels(cfg);
+        cfg.model = value;
+        saveProviders();
+        renderMenu();
+    };
+    const menuInput = q(".p-menu-input");
+    const addToMenu = () => {
+        const value = menuInput.value.trim();
+        if (!value) return;
+        cfg.models = [...new Set([...menuModels(cfg), value])];
+        if (!cfg.model) cfg.model = value;
+        menuInput.value = "";
+        saveProviders();
+        renderMenu();
+    };
+    q(".p-menu-add").addEventListener("click", addToMenu);
+    menuInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addToMenu(); } });
     if (def.freeModel) {
         // Free text with suggestions: the server's list may be missing or incomplete.
         const input = q(".p-model-input");
@@ -143,8 +193,9 @@ const renderProvider = (id) => {
         input.value = cfg.model || "";
         input.hidden = false;
         model.hidden = true;
-        input.addEventListener("change", () => { cfg.model = input.value.trim(); saveProviders(); });
+        input.addEventListener("change", () => setModel(input.value.trim()));
         showModels = (models) => {
+            known = [...new Set([...known, ...models.map(m => m.id)])];
             list.textContent = "";
             for (const m of models) {
                 const opt = document.createElement("option");
@@ -156,12 +207,14 @@ const renderProvider = (id) => {
                 input.value = cfg.model;
                 saveProviders();
             }
+            renderMenu();
         };
     } else {
         fillModels(model, def.models, cfg.model);
-        model.addEventListener("change", () => { cfg.model = model.value; saveProviders(); });
-        showModels = (models) => fillModels(model, models, cfg.model);
+        model.addEventListener("change", () => setModel(model.value));
+        showModels = (models) => { known = [...new Set([...known, ...models.map(m => m.id)])]; fillModels(model, models, cfg.model); renderMenu(); };
     }
+    renderMenu();
 
     const status = q(".p-status");
     const setStatus = (text, kind = "") => { status.textContent = text; status.className = `p-status small ${kind}`; };
