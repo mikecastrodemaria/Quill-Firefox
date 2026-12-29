@@ -50,6 +50,7 @@ MAKE IT YOURS
 • Write your own prompts: each one becomes a button and a /command in the message box. A prompt can also receive the page images and appear in the right-click menu.
 • Optional history, off by default: reopen, search and delete past conversations.
 • Export any conversation to Markdown.
+• Keep several models at hand: tick them in the options and switch from the menu at the top.
 
 YOU CHOOSE THE AI PROVIDER
 • Quill works with your own API key, or with a model running on your computer. The options page lists the supported services and accepts a custom endpoint.
@@ -76,6 +77,7 @@ ADAPTEZ-LE À VOTRE USAGE
 • Écrivez vos propres prompts : chacun devient un bouton et une /commande dans la zone de saisie. Un prompt peut aussi recevoir les images de la page et apparaître dans le menu du clic droit.
 • Historique optionnel, désactivé par défaut : rouvrez, recherchez et supprimez vos conversations.
 • Exportez n'importe quelle conversation en Markdown.
+• Gardez plusieurs modèles sous la main : cochez-les dans les options et basculez depuis le menu du haut.
 
 VOUS CHOISISSEZ LE FOURNISSEUR D'IA
 • Quill fonctionne avec votre propre clé API, ou avec un modèle qui tourne sur votre ordinateur. La page d'options liste les services pris en charge et accepte un endpoint personnalisé.
@@ -127,10 +129,10 @@ Quill does not collect, store or transmit any data to its developers. API keys, 
 
 ## 3. Version
 
-**Release notes (0.3.3)** (0.2.0 was already taken on AMO, which never accepts the same version twice)
+**Release notes (0.3.4)** (0.2.0 was already taken on AMO, which never accepts the same version twice)
 
 ```
-0.3.3: "Pages" button to ask one question about several open tabs at once (up to 10, each read only when you tick it), with one click to select the tab group of the current page; Summarize and Key points compare the ticked pages and your own prompts can receive them, your own prompts can receive the page images and appear in the right-click menu, "Images" button and right-click entry to describe the pictures of a page, custom OpenAI-compatible endpoint, your own prompts as buttons and /commands, optional local history with search and Markdown export, page screenshots for vision models, cleaner page text with a token estimate.
+0.3.4: several models per provider in the menu at the top, to switch model in one click. "Pages" button to ask one question about several open tabs at once (up to 10, each read only when you tick it), with one click to select the tab group of the current page; Summarize and Key points compare the ticked pages and your own prompts can receive them, your own prompts can receive the page images and appear in the right-click menu, "Images" button and right-click entry to describe the pictures of a page, custom OpenAI-compatible endpoint, your own prompts as buttons and /commands, optional local history with search and Markdown export, page screenshots for vision models, cleaner page text with a token estimate.
 ```
 
 Previous (0.1.1): first public version (0.1.0 was only an upload test), AI chat in the sidebar with 4 providers, current-page context, quick actions and context menu.

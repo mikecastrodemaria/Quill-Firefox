@@ -2,7 +2,7 @@
 
 import '../core/compat.js';
 import { fetchResponse } from '../core/API.js';
-import { PROVIDERS, loadProviderState, getActiveProviderConfig, setActiveProvider } from '../core/providers.js';
+import { PROVIDERS, loadProviderState, getActiveProviderConfig, menuModels, setActiveModel } from '../core/providers.js';
 import { getLanguage, t, applyI18n, formatError, PAGE_RULES } from '../core/i18n.js';
 import { getActiveTab, isRestricted, readPage, requestPageAccess, formatPage, estimateTokens, formatTokens } from '../core/page.js';
 import { renderMarkdown } from '../core/markdown.js';
@@ -189,12 +189,16 @@ const refreshProviders = async () => {
     const { providers, enabled, active } = await loadProviderState();
     const ids = enabled.length ? enabled : [active];
     els.provider.textContent = "";
+    // One entry per model ticked in the options, so the model is switched from here too.
     for (const id of ids) {
-        const opt = document.createElement("option");
-        opt.value = id;
-        opt.textContent = [PROVIDERS[id].short, providers[id].model].filter(Boolean).join(" · ");
-        opt.selected = id === active;
-        els.provider.appendChild(opt);
+        const models = menuModels(providers[id]);
+        for (const model of models.length ? models : [""]) {
+            const opt = document.createElement("option");
+            opt.value = JSON.stringify([id, model]);
+            opt.textContent = [PROVIDERS[id].short, model].filter(Boolean).join(" · ");
+            opt.selected = id === active && model === (providers[id].model || "");
+            els.provider.appendChild(opt);
+        }
     }
     els.provider.title = els.provider.selectedOptions[0]?.textContent || "";
 };
@@ -989,7 +993,7 @@ const init = async () => {
         updatePageSize();
     });
     document.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", () => runAction(b.dataset.action)));
-    els.provider.addEventListener("change", () => setActiveProvider(els.provider.value));
+    els.provider.addEventListener("change", () => setActiveModel(...JSON.parse(els.provider.value)));
 
     // permissions.request() must be called directly in the click handler.
     els.grant.addEventListener("click", () => {

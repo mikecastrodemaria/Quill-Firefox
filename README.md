@@ -20,6 +20,7 @@ Full specification: [SPECIFICATION.md](SPECIFICATION.md). Chromium version: [Qui
 - Multi-turn chat, Markdown rendering, Copy button, Markdown export
 - Optional local conversation history with search, off by default
 - Providers: **Anthropic (Claude)**, **OpenAI**, **OVHcloud AI Endpoints**, **Ollama** (local), plus any **custom OpenAI-compatible endpoint** (OpenRouter, Mistral, Groq, LM Studio, vLLM...), switchable from the sidebar header
+- **Several models in the menu**: in the options, tick the models you want for each provider; the menu at the top of Quill then switches provider and model in one click, without leaving the conversation
 - Interface in English and French
 
 **Work with the page**
@@ -107,6 +108,7 @@ npx web-ext lint --source-dir . --ignore-files "*.md" "screenshots" "screenshots
 | 12 | Click the camera button, drag over an area, send a question (vision model) | The answer describes the captured area |
 | 13 | Right click a picture → **Quill: describe this image** (vision model) | The sidebar opens and describes that picture |
 | 14 | In the options, add a prompt with "Show in the right-click menu", then type `/` in the message box | The prompt is listed as a command, shown as a button and present in the right-click menu |
+| 16 | In the options, tick two more models for a provider, then open the menu at the top of Quill | The menu lists the three models; picking one changes the model used by the next answer |
 | 15 | Turn on the history in the options, chat, reopen the sidebar, click the clock | Past conversations are listed and searchable; screenshots and images are not kept |
 
 **Debugging:** `about:debugging` → Quill → **Inspect** opens the DevTools for the add-on (background, sidebar and options pages).
